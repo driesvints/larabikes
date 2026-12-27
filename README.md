@@ -11,7 +11,7 @@ composer setup
 php artisan serve
 ```
 
-Open `http://localhost:8000` and register a rider. Optionally run `php artisan db:seed` for eight fictional bikes with AI-generated images. Run `npm run dev` while editing assets and `composer test` to run the suite.
+Open `http://localhost:8000` and register a rider. Run `npm run dev` while editing assets and `composer test` to run the suite.
 
 ## Integrations
 

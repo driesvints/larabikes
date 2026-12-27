@@ -33,6 +33,8 @@ class ApiAndMcpTest extends TestCase
     public function test_mcp_discovery_advertises_the_required_scopes_and_pkce_registration(): void
     {
         $this->get('/api/bikes')->assertUnauthorized();
+        $this->get('/mcp', ['Accept' => 'text/html'])->assertOk()->assertSee(url('/mcp'))->assertSee('list_bikes');
+        $this->get('/mcp', ['Accept' => 'text/event-stream'])->assertStatus(405)->assertHeader('Allow', 'POST');
         $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])
             ->assertUnauthorized()
             ->assertHeader('WWW-Authenticate', 'Bearer realm="mcp", resource_metadata="'.url('/.well-known/oauth-protected-resource/mcp').'"');

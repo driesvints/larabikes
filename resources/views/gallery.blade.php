@@ -2,7 +2,9 @@
 <x-layout :title="$user?->name">
     @if ($user)
         <section class="profile">
-            <img class="banner" src="{{ $user->bannerUrl() ?? '/images/alps.webp' }}" alt="">
+            @if ($user->banner)
+                <img class="banner" src="{{ $user->bannerUrl() }}" alt="">
+            @endif
             <div class="bar">
                 <x-avatar :user="$user"/>
                 @if ($user->is(auth()->user()))

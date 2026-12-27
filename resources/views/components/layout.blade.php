@@ -41,7 +41,7 @@
             <span>Made for the <a href="https://laravel.com">Laravel</a> community</span>
             <nav aria-label="More">
                 <a href="{{ route('developers') }}#api">API</a>
-                <a href="{{ route('developers') }}#mcp">MCP</a>
+                <a href="{{ route('mcp') }}">MCP</a>
                 <a href="#top" aria-label="Back to top"><span>Back to top</span> <i class="icon up"></i></a>
             </nav>
         </div>

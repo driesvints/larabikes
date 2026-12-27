@@ -19,7 +19,6 @@
                 <x-avatar :user="$bike->user"/><div><strong>{{ $bike->user->name }}</strong><br>{{ '@'.$bike->user->username }}</div>
             </a>
             <p class="description">{{ $bike->description }}</p>
-            @if (str_starts_with($bike->photos[0], 'images/'))<small>Example bike · AI-generated images</small>@endif
             @can('update', $bike)
                 <a class="button primary" href="{{ route('bikes.edit', $bike) }}">Edit bike</a>
             @endcan

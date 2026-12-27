@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\SaveBike;
 use App\Http\Requests\BikeRequest;
 use App\Models\Bike;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
@@ -28,9 +29,13 @@ class BikeController extends Controller
         return view('bikes.form', ['bike' => $bike]);
     }
 
-    public function save(BikeRequest $request, SaveBike $action, ?Bike $bike = null): RedirectResponse
+    public function save(BikeRequest $request, SaveBike $action, ?Bike $bike = null): RedirectResponse|JsonResponse
     {
-        return to_route('bikes.show', $action->handle($request->user(), $request->validated(), $bike));
+        $bike = $action->handle($request->user(), $request->validated(), $bike);
+
+        return $request->expectsJson()
+            ? response()->json(['url' => route('bikes.show', $bike)])
+            : to_route('bikes.show', $bike);
     }
 
     public function destroy(Bike $bike): RedirectResponse

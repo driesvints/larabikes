@@ -16,7 +16,7 @@ class Photos
 
     public static function url(string $path): string
     {
-        return str_starts_with($path, 'images/') ? asset($path) : url(Storage::url($path));
+        return url(Storage::url($path));
     }
 
     public static function store(UploadedFile $file, int $size = 1920): string

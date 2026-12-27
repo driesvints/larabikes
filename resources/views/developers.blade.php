@@ -2,7 +2,7 @@
     <section class="panel prose">
         <h1>Developers</h1>
         <h2 id="mcp">Connect an MCP client</h2>
-        <p>Add <code>{{ url('/mcp') }}</code> as a remote Streamable HTTP server. Choose OAuth and grant
+        <p>Add <a href="{{ route('mcp') }}"><code>{{ route('mcp') }}</code></a> as a remote Streamable HTTP server. Choose OAuth and grant
             <code>read mcp:use</code>. The read-only tools are <code>list_bikes</code> (optional search, category and page),
             <code>get_bike</code> (id) and <code>get_profile</code> (username, or omit it for your own profile).</p>
 
@@ -17,7 +17,10 @@
         <p>Send title, description and category (road, gravel, mountain or time-trial) on create and update.
             Upload one to six JPEG, PNG or WebP files as <code>photos[]</code> in multipart form data.
             To update photos use POST with <code>_method=PUT</code>;
-            omit photos to keep the existing ones.</p>
+            omit photos to keep the existing ones. Sending files replaces the gallery by default.
+            To mix saved and new photos, send <code>photo_order[]</code> in cover-first order, using
+            each retained <code>uploads/…</code> path from the bike’s photo URLs and one <code>new</code>
+            entry per file in upload order. Omitted photos are removed.</p>
 
         <h2>OAuth with PKCE</h2>
         <ol>
@@ -33,8 +36,8 @@
         </ol>
         <p><a href="{{ route('mcp.oauth.authorization-server') }}">OAuth discovery</a></p>
 
+        <h2 id="connections">Connected apps</h2>
         @auth
-            <h2 id="connections">Connected apps</h2>
             @if (session('status'))
                 <p role="status">{{ session('status') }}</p>
             @endif
@@ -49,6 +52,8 @@
             @empty
                 <p>You haven’t connected any apps.</p>
             @endforelse
+        @else
+            <p><a href="{{ route('login') }}">Log in</a> to review your connected apps and revoke access.</p>
         @endauth
     </section>
 </x-layout>

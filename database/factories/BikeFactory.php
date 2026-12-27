@@ -23,7 +23,7 @@ class BikeFactory extends Factory
             'title' => fake()->words(3, true),
             'category' => fake()->randomElement(array_keys(Bike::CATEGORIES)),
             'description' => fake()->sentence(),
-            'photos' => ['images/bike-0.webp'],
+            'photos' => ['uploads/'.fake()->uuid().'.webp'],
         ];
     }
 }

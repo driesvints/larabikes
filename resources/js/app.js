@@ -89,18 +89,137 @@ thumbs.forEach(thumb => thumb.addEventListener('click', event => {
     thumbs.forEach(link => link.setAttribute('aria-current', link === thumb));
 }));
 
-const preview = document.querySelector('.preview');
-const originals = [...(preview?.children ?? [])];
-document.querySelector('input[multiple]')?.addEventListener('change', ({ target }) => {
-    target.setCustomValidity(target.files.length > 6 ? 'Choose up to six photos.' : '');
-    target.reportValidity();
-    const images = [...target.files].slice(0, 6).map(file => {
-        const image = new Image();
-        image.onload = () => URL.revokeObjectURL(image.src);
-        image.src = URL.createObjectURL(file);
-        return image;
+const editor = document.querySelector('.photo-editor');
+if (editor) {
+    const picker = editor.querySelector('input');
+    const grid = editor.querySelector('.photo-grid');
+    const zone = editor.querySelector('.drop-zone');
+    const error = editor.querySelector('[role=alert]');
+    const photos = [...grid.children].map(image => ({ src: image.src, path: image.dataset.path }));
+    const limit = 6;
+
+    function render() {
+        grid.replaceChildren();
+        photos.forEach(({ src }, index) => {
+            const tile = editor.querySelector('template').content.firstElementChild.cloneNode(true);
+            const image = tile.querySelector('img');
+            image.src = src;
+            image.alt = `Photo ${index + 1}`;
+            const cover = tile.querySelector('[data-action=cover]');
+            cover.disabled = index === 0;
+            if (cover.disabled) cover.querySelector('span').textContent = 'Cover';
+            tile.querySelector('[data-action=earlier]').disabled = index === 0;
+            tile.querySelector('[data-action=later]').disabled = index === photos.length - 1;
+            tile.querySelectorAll('button').forEach(button => {
+                button.setAttribute('aria-label', `${button.title || button.textContent.trim()}, photo ${index + 1}`);
+            });
+            grid.append(tile);
+        });
+        editor.querySelector('[role=status]').textContent = `${photos.length} of ${limit}`;
+        zone.hidden = photos.length === limit;
+        picker.required = photos.length === 0;
+    }
+
+    function add(files) {
+        error.textContent = '';
+        for (const file of files) {
+            if (photos.length === limit) {
+                error.textContent = 'Only six photos fit. Remove one to add another.';
+                break;
+            }
+            if (!picker.accept.split(',').includes(file.type) || file.size > 8 * 1024 * 1024) {
+                error.textContent = `Couldn’t add ${file.name}. Choose a JPG, PNG or WebP up to 8 MB.`;
+                continue;
+            }
+            photos.push({ src: URL.createObjectURL(file), file });
+        }
+        picker.value = '';
+        render();
+    }
+
+    picker.addEventListener('change', () => add(picker.files));
+    zone.addEventListener('dragover', event => {
+        event.preventDefault();
+        zone.classList.add('dragging');
     });
-    preview.replaceChildren(...(images.length ? images : originals));
+    zone.addEventListener('dragleave', () => zone.classList.remove('dragging'));
+    zone.addEventListener('drop', event => {
+        event.preventDefault();
+        zone.classList.remove('dragging');
+        add(event.dataTransfer.files);
+    });
+    grid.addEventListener('click', event => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        const index = [...grid.children].indexOf(button.closest('.photo-tile'));
+        const action = button.dataset.action;
+        const [photo] = photos.splice(index, 1);
+        const target = { earlier: index - 1, later: index + 1, cover: 0, remove: index }[action];
+        if (action !== 'remove') photos.splice(target, 0, photo);
+        else if (photo.file) URL.revokeObjectURL(photo.src);
+        error.textContent = '';
+        render();
+        const tile = grid.children[target] ?? grid.lastElementChild;
+        (tile?.querySelector(`[data-action=${action}]:enabled`) ?? tile?.querySelector('.photo-actions button:enabled') ?? picker).focus();
+    });
+
+    picker.form.addEventListener('submit', async event => {
+        event.preventDefault();
+        const form = picker.form;
+        const formData = new FormData(form);
+        formData.delete('photos[]');
+        for (const photo of photos) {
+            formData.append('photo_order[]', photo.path ?? 'new');
+            if (photo.file) formData.append('photos[]', photo.file);
+        }
+
+        const submit = form.querySelector('.primary');
+        const label = submit.textContent;
+        form.inert = true;
+        submit.textContent = 'Saving…';
+        error.textContent = '';
+        try {
+            const response = await fetch(form.action, {
+                method: 'POST', body: formData, headers: { Accept: 'application/json' },
+            });
+            if (response.ok) {
+                location.assign((await response.json()).url);
+                return;
+            }
+            if (response.status === 422) {
+                error.textContent = Object.values((await response.json()).errors).flat().join(' ');
+            } else if ([401, 419].includes(response.status)) {
+                error.textContent = 'Your session expired. Sign in again and reload the page.';
+            } else {
+                error.textContent = 'Couldn’t save this bike. Please try again shortly.';
+            }
+        } catch {
+            error.textContent = 'Couldn’t confirm the save. Check your connection and your bikes before retrying.';
+        } finally {
+            submit.textContent = label;
+            form.inert = false;
+        }
+        error.scrollIntoView({ block: 'nearest' });
+    });
+    render();
+}
+
+const copy = document.querySelector('.endpoint button');
+copy?.addEventListener('click', async () => {
+    const url = document.querySelector('.endpoint code');
+    const label = copy.querySelector('span');
+    try {
+        await navigator.clipboard.writeText(url.textContent);
+        label.textContent = 'Copied!';
+        copy.classList.add('copied');
+    } catch {
+        window.getSelection().selectAllChildren(url);
+        label.textContent = 'URL selected';
+    }
+    setTimeout(() => {
+        label.textContent = 'Copy URL';
+        copy.classList.remove('copied');
+    }, 2000);
 });
 
 document.querySelector('.delete')?.addEventListener('submit', event => {

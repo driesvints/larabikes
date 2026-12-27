@@ -52,6 +52,51 @@ class GalleryTest extends TestCase
         $this->assertSame('Blue Lightning', $bike->fresh()->title);
     }
 
+    public function test_riders_can_mix_new_and_saved_photos_then_change_the_cover_without_reuploading(): void
+    {
+        Storage::fake();
+        $this->actingAs(User::factory()->create());
+        $data = ['title' => 'Ridge', 'category' => 'gravel', 'description' => 'Steel frame'];
+        $this->post('/bikes', $data + [
+            'photos' => [UploadedFile::fake()->image('side.jpg'), UploadedFile::fake()->image('front.jpg')],
+        ])->assertRedirect();
+        $bike = Bike::sole();
+        [$side, $front] = $bike->photos;
+        $url = '/bikes/'.$bike->id;
+
+        $this->put($url, $data + [
+            'photo_order' => [$front, 'new', $side],
+            'photos' => [UploadedFile::fake()->image('bars.png')],
+        ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('url', url($url));
+        $bars = $bike->refresh()->photos[1];
+        $this->assertSame([$front, $bars, $side], $bike->photos);
+        Storage::assertExists($bike->photos);
+
+        $this->put($url, $data + ['photo_order' => [$bars, $front]])->assertRedirect($url);
+        $this->assertSame([$bars, $front], $bike->refresh()->photos);
+        Storage::assertMissing($side);
+        Storage::assertExists([$front, $bars]);
+        $this->get('/')->assertSee($bike->photoUrls()[0])->assertDontSee($bike->photoUrls()[1]);
+    }
+
+    public function test_photo_edits_reject_unowned_duplicate_missing_and_excess_photos(): void
+    {
+        Storage::fake();
+        $paths = array_map(fn (int $i): string => "uploads/$i.webp", range(1, 6));
+        $bike = Bike::factory()->create(['photos' => $paths]);
+        $foreign = Bike::factory()->create()->photos[0];
+        $this->actingAs($bike->user);
+        $data = $bike->only('title', 'description', 'category');
+        $url = '/bikes/'.$bike->id;
+        foreach ([[], [$foreign], [$paths[0], $paths[0]], ['new']] as $order) {
+            $this->putJson($url, $data + ['photo_order' => $order])->assertUnprocessable();
+        }
+        $this->put($url, $data + [
+            'photo_order' => [...$paths, 'new'], 'photos' => [UploadedFile::fake()->image('extra.jpg')],
+        ])->assertInvalid('photo_order');
+        $this->assertSame($paths, $bike->fresh()->photos);
+    }
+
     public function test_a_new_rider_can_update_their_profile_and_publish_replace_and_remove_photos(): void
     {
         Storage::fake();

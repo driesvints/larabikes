@@ -17,7 +17,16 @@ class SaveBike
             foreach ($data['photos'] ?? [] as $file) {
                 $stored[] = Photos::store($file);
             }
-            $data['photos'] = $stored ?: $old;
+            if (isset($data['photo_order'])) {
+                $data['photos'] = [];
+                $next = 0;
+                foreach ($data['photo_order'] as $photo) {
+                    $data['photos'][] = $photo === 'new' ? $stored[$next++] : $photo;
+                }
+                unset($data['photo_order']);
+            } else {
+                $data['photos'] = $stored ?: $old;
+            }
             $bike->fill($data)->save();
         } catch (Throwable $error) {
             Photos::remove($stored);
