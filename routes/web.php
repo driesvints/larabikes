@@ -26,6 +26,10 @@ Route::middleware('guest')->group(function (): void {
     Route::view('/login', 'auth', ['register' => false])->name('login');
     Route::view('/register', 'auth', ['register' => true])->name('register');
     Route::post('/login', [AccountController::class, 'login'])->middleware('throttle:8,1');
+    Route::view('/forgot-password', 'forgot-password')->name('password.request');
+    Route::post('/forgot-password', [AccountController::class, 'sendResetLink'])->middleware('throttle:5,10,forgot')->name('password.email');
+    Route::view('/reset-password/{token}', 'reset-password', headers: ['Cache-Control' => 'no-store, private', 'Referrer-Policy' => 'no-referrer'])->name('password.reset');
+    Route::post('/reset-password', [AccountController::class, 'resetPassword'])->middleware('throttle:8,1,reset')->name('password.update');
     Route::get('/two-factor', [TwoFactorController::class, 'challenge'])->name('challenge');
     Route::post('/two-factor', [TwoFactorController::class, 'verify'])->middleware('throttle:two-factor');
     Route::post('/register', [AccountController::class, 'register'])->middleware('throttle:5,10');

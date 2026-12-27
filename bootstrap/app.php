@@ -22,7 +22,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(SubstituteBindings::class, CheckAccessToken::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        $exceptions->dontFlash(['code']);
+        $exceptions->dontFlash(['code', 'token']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request): bool => $request->is('api/*', 'mcp', 'oauth/register') || $request->expectsJson(),
         );

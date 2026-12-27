@@ -5,11 +5,13 @@ namespace App\Http\Controllers;
 use App\Actions\SaveProfile;
 use App\Actions\TwoFactor;
 use App\Models\User;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
 
 class AccountController extends Controller
@@ -71,6 +73,41 @@ class AccountController extends Controller
         return to_route('home');
     }
 
+    public function sendResetLink(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['email' => 'required|email|max:254']);
+        $email = strtolower($data['email']);
+        defer(fn (): string => Password::sendResetLink(['email' => $email]));
+
+        return to_route('password.request')->with('reset_requested', true);
+    }
+
+    public function resetPassword(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'token' => 'required|string',
+            'email' => 'required|email|max:254',
+            'password' => self::PASSWORD_RULES,
+        ]);
+        $data['email'] = strtolower($data['email']);
+
+        $status = Password::reset($data, function (User $user, string $password): void {
+            $user->password = $password;
+            $user->setRememberToken(null);
+            $user->save();
+            event(new PasswordReset($user));
+        });
+
+        if ($status !== Password::PasswordReset) {
+            return to_route('password.request')->withErrors(['email' => 'This reset link is invalid or expired. Please request a new one.']);
+        }
+
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return to_route('login')->with('password_reset', true);
+    }
+
     public function password(Request $request): RedirectResponse
     {
         $data = $request->validate([
@@ -89,6 +126,7 @@ class AccountController extends Controller
             $locked->password = $data['password'];
             $locked->setRememberToken(null);
             $locked->save();
+            Password::deleteToken($locked);
         });
 
         $user->refresh();
