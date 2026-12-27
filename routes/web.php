@@ -4,13 +4,22 @@ use App\Http\Controllers\AccountController;
 use App\Http\Controllers\ApiTokenController;
 use App\Http\Controllers\BikeController;
 use App\Http\Controllers\GalleryController;
+use App\Http\Controllers\ShareImageController;
 use App\Http\Controllers\TwoFactorController;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 Route::get('/', GalleryController::class)->name('home');
 Route::get('/@{user:username}', GalleryController::class)->name('profile');
 Route::get('/bikes/{bike}', [BikeController::class, 'show'])->whereNumber('bike')->name('bikes.show');
 Route::view('/developers', 'developers')->name('developers');
+
+Route::withoutMiddleware([StartSession::class, ShareErrorsFromSession::class, PreventRequestForgery::class])->group(function (): void {
+    Route::get('/share/riders/{user:username}.jpg', [ShareImageController::class, 'profile'])->name('share.profile');
+    Route::get('/share/bikes/{bike}.jpg', [ShareImageController::class, 'bike'])->whereNumber('bike')->name('share.bike');
+});
 
 Route::middleware('guest')->group(function (): void {
     Route::view('/login', 'auth', ['register' => false])->name('login');

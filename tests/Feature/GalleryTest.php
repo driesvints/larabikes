@@ -52,6 +52,40 @@ class GalleryTest extends TestCase
         $this->assertSame('Blue Lightning', $bike->fresh()->title);
     }
 
+    public function test_public_pages_publish_share_images_that_follow_profile_and_cover_changes(): void
+    {
+        Storage::fake();
+        $this->get('/')->assertOk()->assertSee('property="og:image" content="'.asset('images/larabikes.jpg').'"', false);
+        $this->assertSame([1200, 630, IMAGETYPE_JPEG], array_slice(getimagesize(public_path('images/larabikes.jpg')), 0, 3));
+
+        $rider = User::factory()->create(['name' => 'Alex & Jo']);
+        $profile = '/@'.$rider->username;
+        $fallback = $this->get($profile)->assertOk()->assertSee('property="og:type" content="profile"', false)
+            ->assertDontSee($rider->email)->assertSee('Alex & Jo (@'.$rider->username.')');
+        $fallbackImage = Str::betweenFirst($fallback->getContent(), 'property="og:image" content="', '"');
+        $this->get($fallbackImage)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+
+        $rider->update([
+            'avatar' => UploadedFile::fake()->image('avatar.png')->store('uploads'),
+            'banner' => UploadedFile::fake()->image('banner.jpg')->store('uploads'),
+        ]);
+        $bike = Bike::factory()->for($rider)->create(['photos' => [UploadedFile::fake()->image('bike.jpg')->store('uploads')]]);
+        $previous = $fallbackImage;
+        foreach ([$profile, '/bikes/'.$bike->id] as $path) {
+            $page = $this->get($path)->assertOk()->assertSee('summary_large_image')->assertDontSee($previous);
+            $previous = Str::betweenFirst($page->getContent(), 'property="og:image" content="', '"');
+            $this->assertStringStartsWith(url('/share/').'/', $previous);
+            $image = $this->get($previous)->assertOk()->assertHeader('Content-Type', 'image/jpeg')->assertHeaderMissing('Set-Cookie');
+            $this->assertTrue($image->headers->hasCacheControlDirective('public'));
+            $this->assertSame([1200, 630, IMAGETYPE_JPEG], array_slice(getimagesizefromstring($image->getContent()), 0, 3));
+        }
+
+        $bike->update(['photos' => [UploadedFile::fake()->image('new.jpg')->store('uploads')]]);
+        $this->get('/bikes/'.$bike->id)->assertDontSee($previous);
+        $bike->delete();
+        $this->get($previous)->assertNotFound();
+    }
+
     public function test_riders_can_mix_new_and_saved_photos_then_change_the_cover_without_reuploading(): void
     {
         Storage::fake();

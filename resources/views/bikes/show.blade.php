@@ -1,5 +1,10 @@
+@use('App\Actions\ShareImage')
 @use('App\Models\Bike')
-<x-layout :title="$bike->title">
+<x-layout
+    :title="$bike->title.' by @'.$bike->user->username"
+    :description="$bike->description"
+    :share-image="(new ShareImage($bike->user, $bike))->url()"
+>
     <a class="back" href="{{ route('home') }}"><i class="icon left"></i>All bikes</a>
     <article class="detail">
         <div class="photos">

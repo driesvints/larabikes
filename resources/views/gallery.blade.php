@@ -1,5 +1,11 @@
+@use('App\Actions\ShareImage')
 @use('App\Models\Bike')
-<x-layout :title="$user?->name">
+<x-layout
+    :title="$user ? $user->name.' (@'.$user->username.')' : null"
+    :description="$user ? ($user->description ?: 'Explore bikes shared by @'.$user->username.' on Larabikes.') : null"
+    :share-image="$user ? (new ShareImage($user))->url() : asset('images/larabikes.jpg')"
+    :share-type="$user ? 'profile' : 'website'"
+>
     @if ($user)
         <section class="profile">
             @if ($user->banner)

@@ -57,7 +57,8 @@ summary::-webkit-details-marker { display:none; }
 footer { width:100%; border-top:1px solid var(--line); background:var(--paper); color:var(--muted); font-size:13px; padding-bottom:env(safe-area-inset-bottom); }
 main:has(#gallery) + footer { position:fixed; bottom:0; z-index:2; }
 footer .wrap { height:51px; }
-footer .wrap > span a { color:var(--red); font-weight:600; }
+.credits { display:flex; flex-wrap:wrap; column-gap:20px; }
+.credits a { color:var(--red); font-weight:600; }
 footer nav { font-size:13px; gap:22px; }
 footer nav a:last-child { padding-left:22px; border-left:1px solid var(--line); }
 footer i.icon { width:15px; }

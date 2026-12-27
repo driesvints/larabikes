@@ -1,11 +1,18 @@
-@props(['title' => null])
+@props(['title' => null, 'description' => null, 'shareImage' => null, 'shareType' => 'website'])
+@php
+    $pageTitle = $title ? $title.' · Larabikes' : 'Larabikes · Bikes of the Laravel community';
+    $description = $description ? Str::limit(Str::squish($description), 180) : 'Discover the road, gravel, mountain and time trial bikes of the Laravel community. Share your own ride on Larabikes.';
+@endphp
 <!doctype html>
 <html lang="en">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $title ? $title.' · Larabikes' : 'Larabikes · Bikes of the Laravel community' }}</title>
-    <meta name="description" content="Discover the road, gravel, mountain and time trial bikes of the Laravel community. Share your own ride on Larabikes.">
+    <title>{{ $pageTitle }}</title>
+    <meta name="description" content="{{ $description }}">
+    @if ($shareImage)
+        <x-social :title="$pageTitle" :description="$description" :image="$shareImage" :type="$shareType"/>
+    @endif
     <link rel="icon" href="/images/mark.svg" type="image/svg+xml">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -40,7 +47,10 @@
     </main>
     <footer>
         <div class="wrap bar">
-            <span>Made for the <a href="https://laravel.com">Laravel</a> community</span>
+            <div class="credits">
+                <span>Made for the <a href="https://laravel.com">Laravel</a> community</span>
+                <span>Hosted on <a href="https://laravel.com/cloud">Laravel Cloud</a></span>
+            </div>
             <nav aria-label="More">
                 <a href="{{ route('developers') }}#api">API</a>
                 <a href="{{ route('mcp') }}">MCP</a>
