@@ -15,6 +15,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->authenticateSessions();
         $middleware->prependToPriorityList(SubstituteBindings::class, CheckAccessToken::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

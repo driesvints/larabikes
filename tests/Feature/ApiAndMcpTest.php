@@ -228,12 +228,12 @@ class ApiAndMcpTest extends TestCase
         $writer = $this->post('/settings/tokens', ['name' => 'Editor', 'access' => 'write', 'days' => 90] + $input)
             ->assertOk()->viewData('secret');
 
-        $this->actingAs(User::factory()->create())->get('/settings/tokens')->assertDontSee('Tracker');
+        $this->flushSession()->actingAs(User::factory()->create())->get('/settings/tokens')->assertOk()->assertDontSee('Tracker');
         $this->delete('/settings/tokens/'.$token->id)->assertNotFound();
         $this->withToken($secret)->getJson('/api/me')->assertOk()->assertJsonPath('data.username', $user->username);
         $this->postJson('/api/bikes')->assertForbidden();
         $this->tool('list_bikes')->assertForbidden();
-        $this->withoutToken()->actingAs($user, 'web')->delete('/settings/tokens/'.$token->id)->assertRedirect('/settings/tokens');
+        $this->flushSession()->withoutToken()->actingAs($user, 'web')->delete('/settings/tokens/'.$token->id)->assertRedirect('/settings/tokens');
         Auth::forgetGuards();
         $this->withToken($secret)->getJson('/api/me')->assertUnauthorized();
         $bike = Bike::factory()->for($user)->create();

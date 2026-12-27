@@ -35,6 +35,7 @@ Route::middleware('auth')->group(function (): void {
     Route::view('/settings', 'settings')->name('settings');
     Route::put('/settings', [AccountController::class, 'update'])->middleware('throttle:12,1');
     Route::get('/settings/security', [TwoFactorController::class, 'index'])->name('security');
+    Route::put('/settings/security/password', [AccountController::class, 'password'])->name('security.password')->middleware('throttle:5,1,password');
     Route::post('/settings/security/setup', [TwoFactorController::class, 'start'])->name('security.start')->middleware('throttle:5,1,setup');
     Route::delete('/settings/security/setup', [TwoFactorController::class, 'cancel'])->name('security.cancel');
     Route::post('/settings/security', [TwoFactorController::class, 'update'])->middleware('throttle:5,1,security');

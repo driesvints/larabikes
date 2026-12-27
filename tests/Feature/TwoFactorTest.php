@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Actions\TwoFactor;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -13,6 +14,44 @@ class TwoFactorTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_password_changes_require_the_current_password_and_matching_confirmation(): void
+    {
+        $this->withoutVite();
+        $url = '/settings/security/password';
+        $password = Str::random(24);
+        $user = User::factory()->create(['password' => $password]);
+        $new = Str::random(30);
+        $data = ['current_password' => $password, 'password' => $new, 'password_confirmation' => $new];
+        $this->put($url, $data)->assertRedirect('/login');
+        $this->actingAs($user)->get('/settings/security')->assertSeeTextInOrder(['Change password', 'Two-factor authentication'])->assertDontSee('otpauth://');
+        $this->put($url, ['current_password' => 'wrong'] + $data)->assertInvalid('current_password');
+        $this->put($url, ['password_confirmation' => 'mismatch'] + $data)->assertInvalid('password');
+        $this->assertSame($user->password, $user->fresh()->password);
+
+        $this->put($url, $data)->assertRedirect('/settings/security');
+        $this->get('/settings/security')->assertOk()->assertSee('Password updated.');
+        $this->assertNull($user->fresh()->remember_token);
+        $this->post('/logout');
+        $this->post('/login', ['email' => $user->email, 'password' => $password])->assertInvalid('email');
+        $this->post('/login', ['email' => $user->email, 'password' => $new])->assertRedirect('/');
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_a_password_change_with_two_factor_enabled_requires_and_consumes_a_code(): void
+    {
+        $password = Str::random(24);
+        $user = User::factory()->create(['password' => $password, 'two_factor_secret' => Base32::encodeUpper(random_bytes(20))]);
+        $code = TwoFactor::replaceRecoveryCodes($user)[0];
+        $user->save();
+        $new = Str::random(24);
+        $data = ['current_password' => $password, 'password' => $new, 'password_confirmation' => $new];
+        $this->actingAs($user)->put('/settings/security/password', $data)->assertInvalid('code');
+        $this->put('/settings/security/password', $data + ['code' => $code])->assertRedirect('/settings/security');
+        $this->post('/logout');
+        $this->post('/login', ['email' => $user->email, 'password' => $new])->assertRedirect('/two-factor');
+        $this->post('/two-factor', ['code' => $code])->assertInvalid('code');
+    }
+
     public function test_setup_requires_password_and_confirmation_and_codes_cannot_be_replayed(): void
     {
         $this->withoutVite();
@@ -22,7 +61,10 @@ class TwoFactorTest extends TestCase
         $confirm = ['current_password' => $password];
         $this->actingAs($user)->post('/settings/security/setup')->assertInvalid('current_password');
         $this->post('/settings/security/setup', $confirm)->assertRedirect('/settings/security');
-        $this->assertSame(32, strlen($this->get('/settings/security')->viewData('secret')));
+        $setup = $this->get('/settings/security')->assertOk()->assertSee('data:image/png;base64,');
+        $this->assertTrue($setup->headers->hasCacheControlDirective('no-store'));
+        $this->assertSame(32, strlen($setup->viewData('secret')));
+        $setup->assertSee('otpauth://totp/Larabikes:'.$user->username.'?secret='.$setup->viewData('secret').'&issuer=Larabikes');
         $this->post('/settings/security', ['action' => 'enable', 'code' => 'wrong'])->assertInvalid('code');
         $this->assertNull($user->fresh()->two_factor_secret);
 

@@ -175,6 +175,10 @@ small { font-weight:400; font-size:13px; color:var(--muted); }
 .access p[role=status] { color:#206c49; font-weight:600; }
 .access .stack { border-top:1px solid var(--line); padding-top:24px; margin-top:24px; }
 .access .stack .bar { flex-wrap:wrap; gap:16px; }
+.access h2 { font-size:25px; }
+.password-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr)); gap:18px; }
+.setup-qr { margin:20px auto; box-shadow:0 0 0 1px var(--line); border-radius:14px; }
+.manual-key summary { display:list-item; width:fit-content; margin:auto; font-size:14px; font-weight:600; color:#bb321c; }
 .token-options { display:grid; grid-template-columns:1.2fr 1fr; gap:14px; }
 .token-row { border-top:1px solid var(--line); padding:18px 0 0; margin-top:18px; overflow-wrap:anywhere; }
 .token-row small { display:block; margin-top:4px; }

@@ -3,20 +3,24 @@
 namespace App\Http\Controllers;
 
 use App\Actions\SaveProfile;
+use App\Actions\TwoFactor;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class AccountController extends Controller
 {
+    private const PASSWORD_RULES = ['required', 'string', 'min:10', 'max:72', 'confirmed'];
+
     public function register(Request $request): RedirectResponse
     {
         $request->merge(['email' => $request->string('email')->lower()->toString()]);
         $data = $request->validate(SaveProfile::identityRules() + [
             'email' => ['required', 'email', 'max:254', 'unique:users'],
-            'password' => ['required', 'string', 'min:10', 'max:72', 'confirmed'],
+            'password' => self::PASSWORD_RULES,
         ]);
         $user = User::create($data);
         Auth::login($user);
@@ -58,6 +62,33 @@ class AccountController extends Controller
         $request->session()->regenerateToken();
 
         return to_route('home');
+    }
+
+    public function password(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'current_password' => 'bail|required|string|current_password:web',
+            'password' => [...self::PASSWORD_RULES, 'different:current_password'],
+            'code' => 'sometimes|string|max:32',
+        ]);
+
+        $user = $request->user();
+        DB::transaction(function () use ($user, $data): void {
+            $locked = User::lockForUpdate()->findOrFail($user->id);
+            abort_unless($locked->password === $user->password, 409);
+            if ($locked->two_factor_secret) {
+                TwoFactor::consume($locked, $data['code'] ?? '');
+            }
+            $locked->password = $data['password'];
+            $locked->setRememberToken(null);
+            $locked->save();
+        });
+
+        $user->refresh();
+        $request->session()->forget('setup');
+        $request->session()->regenerate(true);
+
+        return to_route('security')->with('password_updated', true);
     }
 
     public function update(Request $request, SaveProfile $save): RedirectResponse
