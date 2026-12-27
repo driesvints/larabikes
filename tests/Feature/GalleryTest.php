@@ -4,8 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\Bike;
 use App\Models\User;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -131,13 +133,84 @@ class GalleryTest extends TestCase
         $this->assertSame($paths, $bike->fresh()->photos);
     }
 
-    public function test_a_new_rider_can_update_their_profile_and_publish_replace_and_remove_photos(): void
+    public function test_riders_can_register_and_sign_in_without_verification_when_disabled(): void
     {
-        Storage::fake();
+        config(['auth.email_verification' => false]);
+        Notification::fake();
+        $login = ['email' => 'jo@example.test', 'password' => Str::random(20)];
+        $this->post('/register', $login + [
+            'name' => 'Jo Rider', 'username' => 'jorider', 'password_confirmation' => $login['password'],
+        ])->assertRedirect('/@jorider');
+
+        $this->get('/@jorider')->assertOk()->assertSee('Add bike')->assertSee('Edit profile');
+        $this->get('/email/verify')->assertNotFound();
+        $this->post('/email/verification-notification')->assertNotFound();
+        $this->post('/logout')->assertRedirect('/');
+        $this->post('/login', $login)->assertRedirect('/');
+        $this->get('/bikes/create')->assertOk();
+        $this->assertFalse(User::sole()->hasVerifiedEmail());
+        Notification::assertNothingSent();
+    }
+
+    public function test_new_riders_must_follow_their_own_signed_link_before_managing_bikes(): void
+    {
+        config(['auth.email_verification' => true]);
+        Notification::fake();
         $identity = ['name' => 'Jo Rider', 'username' => 'jorider'];
         $login = ['email' => 'jo@example.test', 'password' => Str::random(20)];
         $this->get('/bikes/create')->assertRedirect('/login');
-        $this->post('/register', $identity + $login + ['password_confirmation' => $login['password']])->assertRedirect('/bikes/create');
+        $this->post('/register', $identity + $login + ['password_confirmation' => $login['password']])->assertRedirect('/email/verify');
+        $rider = User::sole();
+        $this->get('/email/verify')->assertOk()->assertSee('Verification link sent.')->assertSee($rider->email);
+        $this->post('/bikes')->assertRedirect('/email/verify');
+        $this->put('/settings', $identity)->assertRedirect('/email/verify');
+        $this->post('/settings/tokens')->assertRedirect('/email/verify');
+        $link = Notification::sent($rider, VerifyEmail::class)->sole()->toMail($rider)->actionUrl;
+        $this->get($link.'&extra=1')->assertForbidden();
+        $this->assertFalse($rider->fresh()->hasVerifiedEmail());
+        $this->get($link)->assertRedirect('/bikes/create');
+        $this->assertTrue($rider->fresh()->hasVerifiedEmail());
+        $this->get('/bikes/create')->assertOk();
+        $this->post('/email/verification-notification')->assertRedirect('/');
+        Notification::assertSentToTimes($rider, VerifyEmail::class, 1);
+
+        $this->post('/logout')->assertRedirect('/');
+        $this->assertGuest();
+        $this->post('/login', $login)->assertRedirect('/');
+        $this->assertAuthenticatedAs($rider);
+    }
+
+    public function test_existing_riders_can_request_a_new_link_but_cannot_use_an_expired_or_another_riders_link(): void
+    {
+        config(['auth.email_verification' => true]);
+        Notification::fake();
+        $password = Str::random(20);
+        $rider = User::factory()->unverified()->create(['password' => $password]);
+        $this->post('/login', ['email' => $rider->email, 'password' => $password])->assertRedirect('/email/verify');
+        $this->get('/email/verify')->assertSee('Send verification link');
+        $this->post('/email/verification-notification')->assertRedirect('/email/verify');
+        $link = Notification::sent($rider, VerifyEmail::class)->sole()->toMail($rider)->actionUrl;
+        $other = User::factory()->unverified()->create();
+        $this->get((new VerifyEmail)->toMail($other)->actionUrl)->assertForbidden();
+        $this->travel(61)->minutes();
+        $this->get($link)->assertForbidden();
+        $this->assertFalse($rider->fresh()->hasVerifiedEmail());
+        $this->assertFalse($other->fresh()->hasVerifiedEmail());
+        $this->post('/email/verification-notification')->assertRedirect('/email/verify');
+        $freshLink = Notification::sent($rider, VerifyEmail::class)->last()->toMail($rider)->actionUrl;
+        $this->post('/logout')->assertRedirect('/');
+        $this->get('/')->assertOk();
+        $this->get($freshLink)->assertRedirect('/login');
+        $this->post('/login', ['email' => $rider->email, 'password' => $password])->assertRedirect($freshLink);
+        $this->get($freshLink)->assertRedirect('/@'.$rider->username);
+        $this->assertTrue($rider->fresh()->hasVerifiedEmail());
+    }
+
+    public function test_a_verified_rider_can_update_their_profile_and_publish_replace_and_remove_photos(): void
+    {
+        Storage::fake();
+        $identity = ['name' => 'Jo Rider', 'username' => 'jorider'];
+        $this->actingAs(User::factory()->create($identity));
         $this->put('/settings', $identity + ['website' => 'javascript:alert(1)'])->assertInvalid('website');
         $this->put('/settings', $identity + [
             'website' => 'https://example.org', 'description' => 'A trail rider.',
@@ -158,10 +231,5 @@ class GalleryTest extends TestCase
         Storage::assertExists($bike->photos);
         $this->delete('/bikes/'.$bike->id)->assertRedirect('/@jorider');
         Storage::assertMissing($bike->photos);
-
-        $this->post('/logout')->assertRedirect('/');
-        $this->assertGuest();
-        $this->post('/login', $login)->assertRedirect('/');
-        $this->assertAuthenticatedAs($rider);
     }
 }

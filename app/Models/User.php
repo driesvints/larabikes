@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Actions\Photos;
 use Database\Factories\UserFactory;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,10 +16,15 @@ use Laravel\Passport\HasApiTokens;
 
 #[Fillable(['name', 'username', 'email', 'password', 'description', 'website', 'avatar', 'banner'])]
 #[Hidden(['password', 'remember_token', 'email', 'two_factor_secret', 'two_factor_recovery_codes', 'two_factor_last_step'])]
-class User extends Authenticatable implements OAuthenticatable
+class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable;
+
+    public function needsEmailVerification(): bool
+    {
+        return config('auth.email_verification') && ! $this->hasVerifiedEmail();
+    }
 
     public function bikes(): HasMany
     {

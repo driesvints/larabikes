@@ -23,6 +23,8 @@
             @guest
                 <a href="{{ route('login') }}">Log in</a>
                 <a href="{{ route('register') }}" class="button primary">Join Larabikes <i class="icon forward"></i></a>
+            @elseif (auth()->user()->needsEmailVerification())
+                <form method="post" action="{{ route('logout') }}">@csrf<button>Log out</button></form>
             @else
                 <a class="button primary" href="{{ route('bikes.create') }}"><i class="icon plus"></i>Add bike</a>
                 <details class="account">

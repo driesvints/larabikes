@@ -42,7 +42,7 @@ class TwoFactorController extends Controller
         $request->session()->forget('challenge');
         Auth::login($user, $challenge['remember']);
 
-        return redirect()->intended(route('home'));
+        return redirect()->intended(route($user->needsEmailVerification() ? 'verification.notice' : 'home'));
     }
 
     public function index(Request $request): Response

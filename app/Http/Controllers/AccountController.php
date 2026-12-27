@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\SaveProfile;
 use App\Actions\TwoFactor;
 use App\Models\User;
+use Illuminate\Auth\Events\Registered;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -26,7 +27,13 @@ class AccountController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
-        return redirect()->intended(route('profile', $user->username));
+        if (! $user->needsEmailVerification()) {
+            return redirect()->intended(route('profile', $user->username));
+        }
+
+        event(new Registered($user));
+
+        return to_route('verification.notice')->with('verification_sent', true);
     }
 
     public function login(Request $request): RedirectResponse
@@ -52,7 +59,7 @@ class AccountController extends Controller
         Auth::getProvider()->rehashPasswordIfRequired($user, $credentials);
         Auth::login($user, $request->boolean('remember'));
 
-        return redirect()->intended(route('home'));
+        return redirect()->intended(route($user->needsEmailVerification() ? 'verification.notice' : 'home'));
     }
 
     public function logout(Request $request): RedirectResponse

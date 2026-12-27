@@ -88,7 +88,8 @@ class ApiAndMcpTest extends TestCase
 
     public function test_a_real_pkce_token_works_only_as_authorized_and_can_be_revoked_by_its_owner(): void
     {
-        $user = User::factory()->create();
+        config(['auth.email_verification' => false]);
+        $user = User::factory()->unverified()->create();
         $pkce = Pkce::generate();
         $url = $this->authorizationUrl($pkce, 'read mcp:use');
         parse_str(parse_url($url, PHP_URL_QUERY), $params);
@@ -144,6 +145,21 @@ class ApiAndMcpTest extends TestCase
         $this->withCredentials()->withCookie($cookie->getName(), $cookie->getValue())->withHeader('X-CSRF-TOKEN', 'csrf-token');
         $this->postJson('/api/bikes')->assertUnauthorized();
         $this->tool('get_profile')->assertUnauthorized();
+    }
+
+    public function test_unverified_riders_cannot_authorize_apps_or_use_existing_tokens(): void
+    {
+        config(['auth.email_verification' => true]);
+        $user = User::factory()->unverified()->create();
+        $url = $this->authorizationUrl(Pkce::generate(), 'read mcp:use');
+        $this->actingAs($user)->get($url)->assertRedirect('/email/verify');
+        $this->post('/oauth/authorize')->assertRedirect('/email/verify');
+        Passport::actingAs($user, ['read', 'write', 'mcp:use', 'mcp:write']);
+        $this->get('/api/me')->assertForbidden();
+        $this->postJson('/api/bikes')->assertForbidden();
+        $this->tool('list_bikes')->assertForbidden();
+        $this->tool('update_profile', ['name' => 'Changed'])->assertForbidden();
+        $this->assertSame($user->name, $user->fresh()->name);
     }
 
     public function test_api_and_mcp_enforce_each_scope_before_looking_up_data(): void

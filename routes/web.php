@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\ApiTokenController;
 use App\Http\Controllers\BikeController;
+use App\Http\Controllers\EmailVerificationController;
 use App\Http\Controllers\GalleryController;
 use App\Http\Controllers\ShareImageController;
 use App\Http\Controllers\TwoFactorController;
@@ -32,6 +33,9 @@ Route::middleware('guest')->group(function (): void {
 
 Route::middleware('auth')->group(function (): void {
     Route::post('/logout', [AccountController::class, 'logout'])->name('logout');
+    Route::get('/email/verify', [EmailVerificationController::class, 'notice'])->name('verification.notice');
+    Route::post('/email/verification-notification', [EmailVerificationController::class, 'send'])->middleware('throttle:3,10,verification')->name('verification.send');
+    Route::get('/email/verify/{id}/{hash}', [EmailVerificationController::class, 'verify'])->middleware(['signed', 'throttle:6,1,verify'])->name('verification.verify');
     Route::view('/settings', 'settings')->name('settings');
     Route::put('/settings', [AccountController::class, 'update'])->middleware('throttle:12,1');
     Route::get('/settings/security', [TwoFactorController::class, 'index'])->name('security');

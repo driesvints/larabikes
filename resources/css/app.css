@@ -120,6 +120,7 @@ footer i.icon { width:15px; }
 .panel h1 { font-size:32px; margin-bottom:26px; }
 .auth { max-width:465px; }
 .auth p { text-align:center; margin-top:22px; font-size:14px; }
+.verification-email { overflow-wrap:anywhere; color:var(--ink); }
 .stack { display:grid; gap:18px; font-size:14px; font-weight:600; }
 .stack label:not(.check) { display:grid; gap:7px; min-width:0; }
 .stack input:not([type=checkbox]),.stack textarea,.stack select { border:1px solid #d8d5d1; border-radius:10px; font-size:16px; padding:10px 12px; width:100%; min-width:0; font-weight:400; }

@@ -20,6 +20,8 @@ return [
         'passwords' => env('AUTH_PASSWORD_BROKER', 'users'),
     ],
 
+    'email_verification' => env('EMAIL_VERIFICATION_ENABLED', false),
+
     /*
     |--------------------------------------------------------------------------
     | Authentication Guards

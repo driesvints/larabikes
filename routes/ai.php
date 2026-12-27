@@ -4,6 +4,7 @@ use App\Http\Controllers\OAuth\MetadataController;
 use App\Http\Controllers\OAuth\RegisterClientController;
 use App\Http\Controllers\OAuth\RevokeAccessController;
 use App\Http\Middleware\CheckAccessToken;
+use App\Http\Middleware\RequireVerifiedEmail;
 use App\Mcp\Servers\LarabikesServer;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -26,7 +27,7 @@ Route::delete('/developers/connections/{client}', RevokeAccessController::class)
     ->middleware(['web', 'auth:web'])->whereUuid('client')->name('developers.revoke');
 
 Mcp::web('/mcp', LarabikesServer::class)
-    ->middleware(['auth:api', CheckAccessToken::using('read', 'mcp:use'), 'throttle:mcp']);
+    ->middleware(['auth:api', RequireVerifiedEmail::class, CheckAccessToken::using('read', 'mcp:use'), 'throttle:mcp']);
 
 // Keep the transport's 405 response for clients probing for an SSE stream.
 Route::get('/mcp', function (Request $request): Response|View {

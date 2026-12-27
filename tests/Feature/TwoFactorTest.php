@@ -55,8 +55,9 @@ class TwoFactorTest extends TestCase
     public function test_setup_requires_password_and_confirmation_and_codes_cannot_be_replayed(): void
     {
         $this->withoutVite();
+        config(['auth.email_verification' => false]);
         $password = Str::random(24);
-        $user = User::factory()->create(['password' => $password]);
+        $user = User::factory()->unverified()->create(['password' => $password]);
         $login = ['email' => $user->email, 'password' => $password, 'remember' => true];
         $confirm = ['current_password' => $password];
         $this->actingAs($user)->post('/settings/security/setup')->assertInvalid('current_password');
