@@ -52,6 +52,7 @@
             <div class="credits">
                 <span>Made for the <a href="https://laravel.com">Laravel</a> community</span>
                 <span>Hosted on <a href="https://laravel.com/cloud">Laravel Cloud</a></span>
+                <span>Open-sourced at <a href="https://github.com/driesvints/larabikes">GitHub</a></span>
             </div>
             <nav aria-label="More">
                 <a href="{{ route('developers') }}#api">API</a>
