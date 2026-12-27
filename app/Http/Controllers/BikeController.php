@@ -1,0 +1,43 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Actions\SaveBike;
+use App\Http\Requests\BikeRequest;
+use App\Models\Bike;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\View\View;
+
+class BikeController extends Controller
+{
+    public function show(Bike $bike): View
+    {
+        return view('bikes.show', ['bike' => $bike]);
+    }
+
+    public function create(): View
+    {
+        return view('bikes.form', ['bike' => new Bike]);
+    }
+
+    public function edit(Bike $bike): View
+    {
+        Gate::authorize('update', $bike);
+
+        return view('bikes.form', ['bike' => $bike]);
+    }
+
+    public function save(BikeRequest $request, SaveBike $action, ?Bike $bike = null): RedirectResponse
+    {
+        return to_route('bikes.show', $action->handle($request->user(), $request->validated(), $bike));
+    }
+
+    public function destroy(Bike $bike): RedirectResponse
+    {
+        Gate::authorize('delete', $bike);
+        $bike->delete();
+
+        return to_route('profile', auth()->user()->username);
+    }
+}

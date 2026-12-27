@@ -1,0 +1,29 @@
+<?php
+
+use App\Http\Controllers\AccountController;
+use App\Http\Controllers\BikeController;
+use App\Http\Controllers\GalleryController;
+use Illuminate\Support\Facades\Route;
+
+Route::get('/', GalleryController::class)->name('home');
+Route::get('/@{user:username}', GalleryController::class)->name('profile');
+Route::get('/bikes/{bike}', [BikeController::class, 'show'])->whereNumber('bike')->name('bikes.show');
+Route::view('/developers', 'developers')->name('developers');
+
+Route::middleware('guest')->group(function (): void {
+    Route::view('/login', 'auth', ['register' => false])->name('login');
+    Route::view('/register', 'auth', ['register' => true])->name('register');
+    Route::post('/login', [AccountController::class, 'login'])->middleware('throttle:8,1');
+    Route::post('/register', [AccountController::class, 'register'])->middleware('throttle:5,10');
+});
+
+Route::middleware('auth')->group(function (): void {
+    Route::post('/logout', [AccountController::class, 'logout'])->name('logout');
+    Route::view('/settings', 'settings')->name('settings');
+    Route::put('/settings', [AccountController::class, 'update'])->middleware('throttle:12,1');
+    Route::get('/bikes/create', [BikeController::class, 'create'])->name('bikes.create');
+    Route::get('/bikes/{bike}/edit', [BikeController::class, 'edit'])->name('bikes.edit');
+    Route::post('/bikes', [BikeController::class, 'save'])->name('bikes.store')->middleware('throttle:12,1');
+    Route::put('/bikes/{bike}', [BikeController::class, 'save'])->name('bikes.update')->middleware('throttle:12,1');
+    Route::delete('/bikes/{bike}', [BikeController::class, 'destroy'])->name('bikes.destroy');
+});

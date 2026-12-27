@@ -1,0 +1,50 @@
+@props(['title' => null])
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{{ $title ? $title.' · Larabikes' : 'Larabikes · Bikes of the Laravel community' }}</title>
+    <meta name="description" content="Discover the road, gravel, mountain and time trial bikes of the Laravel community. Share your own ride on Larabikes.">
+    <link rel="icon" href="/images/mark.svg" type="image/svg+xml">
+    @vite(['resources/css/app.css', 'resources/js/app.js'])
+</head>
+<body id="top">
+    <header class="wrap bar">
+        <a href="{{ route('home') }}" class="brand"><img src="/images/mark.svg" alt="" width="43" height="29">Larabikes</a>
+        <nav aria-label="Account">
+            @guest
+                <a href="{{ route('login') }}">Log in</a>
+                <a href="{{ route('register') }}" class="button primary">Join Larabikes <i class="icon forward"></i></a>
+            @else
+                <a class="button primary" href="{{ route('bikes.create') }}"><i class="icon plus"></i>Add bike</a>
+                <details class="account">
+                    <summary aria-label="Account menu"><x-avatar :user="auth()->user()"/><i class="icon down"></i></summary>
+                    <div>
+                        <a href="{{ route('profile', auth()->user()->username) }}">My bikes</a>
+                        <a href="{{ route('settings') }}">Edit profile</a>
+                        <a href="{{ route('developers') }}#connections">Connected apps</a>
+                        <form method="post" action="{{ route('logout') }}">@csrf<button>Log out</button></form>
+                    </div>
+                </details>
+            @endguest
+        </nav>
+    </header>
+    <main class="wrap">
+        @if ($errors->any())
+            <div class="alert" role="alert">@foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>
+        @endif
+        {{ $slot }}
+    </main>
+    <footer>
+        <div class="wrap bar">
+            <span>Made for the <a href="https://laravel.com">Laravel</a> community</span>
+            <nav aria-label="More">
+                <a href="{{ route('developers') }}#api">API</a>
+                <a href="{{ route('developers') }}#mcp">MCP</a>
+                <a href="#top" aria-label="Back to top"><span>Back to top</span> <i class="icon up"></i></a>
+            </nav>
+        </div>
+    </footer>
+</body>
+</html>
