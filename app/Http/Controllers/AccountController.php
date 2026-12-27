@@ -2,21 +2,19 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Photos;
+use App\Actions\SaveProfile;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Throwable;
 
 class AccountController extends Controller
 {
     public function register(Request $request): RedirectResponse
     {
         $request->merge(['email' => $request->string('email')->lower()->toString()]);
-        $data = $request->validate($this->identityRules() + [
+        $data = $request->validate(SaveProfile::identityRules() + [
             'email' => ['required', 'email', 'max:254', 'unique:users'],
             'password' => ['required', 'string', 'min:10', 'max:72', 'confirmed'],
         ]);
@@ -31,10 +29,24 @@ class AccountController extends Controller
     {
         $credentials = $request->validate(['email' => 'required|email', 'password' => 'required|string']);
         $credentials['email'] = strtolower($credentials['email']);
-        if (! Auth::attempt($credentials, $request->boolean('remember'))) {
+        $request->session()->forget('challenge');
+        if (! Auth::validate($credentials)) {
             throw ValidationException::withMessages(['email' => __('auth.failed')]);
         }
-        $request->session()->regenerate();
+        $user = Auth::getLastAttempted();
+        if ($user->two_factor_secret) {
+            $request->session()->regenerate(true);
+            $request->session()->put('challenge', [
+                'id' => $user->id,
+                'remember' => $request->boolean('remember'),
+                'expires' => now()->addMinutes(5)->timestamp,
+            ]);
+
+            return to_route('challenge');
+        }
+
+        Auth::getProvider()->rehashPasswordIfRequired($user, $credentials);
+        Auth::login($user, $request->boolean('remember'));
 
         return redirect()->intended(route('home'));
     }
@@ -48,41 +60,11 @@ class AccountController extends Controller
         return to_route('home');
     }
 
-    public function update(Request $request): RedirectResponse
+    public function update(Request $request, SaveProfile $save): RedirectResponse
     {
         $user = $request->user();
-        $data = $request->validate($this->identityRules($user) + [
-            'description' => 'nullable|string|max:1000',
-            'website' => 'nullable|url:http,https|max:2048',
-            'avatar' => ['sometimes', ...Photos::RULES],
-            'banner' => ['sometimes', ...Photos::RULES],
-        ]);
-        $stored = $old = [];
-        try {
-            foreach (['avatar' => 384, 'banner' => 1920] as $field => $size) {
-                if (isset($data[$field])) {
-                    $old[] = $user->$field;
-                    $stored[] = $data[$field] = Photos::store($data[$field], $size);
-                } elseif ($request->boolean('remove_'.$field)) {
-                    $old[] = $user->$field;
-                    $data[$field] = null;
-                }
-            }
-            $user->update($data);
-        } catch (Throwable $error) {
-            Photos::remove($stored);
-            throw $error;
-        }
-        Photos::remove($old);
+        $save->handle($user, $request->all());
 
         return to_route('profile', $user->username);
-    }
-
-    private function identityRules(?User $user = null): array
-    {
-        return [
-            'name' => ['required', 'string', 'max:80'],
-            'username' => ['required', 'string', 'regex:/^[a-z0-9_]{3,30}$/', Rule::unique('users')->ignore($user)],
-        ];
     }
 }

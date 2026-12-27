@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\ApiTokenController;
 use App\Http\Controllers\BikeController;
 use App\Http\Controllers\GalleryController;
+use App\Http\Controllers\TwoFactorController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', GalleryController::class)->name('home');
@@ -14,6 +16,8 @@ Route::middleware('guest')->group(function (): void {
     Route::view('/login', 'auth', ['register' => false])->name('login');
     Route::view('/register', 'auth', ['register' => true])->name('register');
     Route::post('/login', [AccountController::class, 'login'])->middleware('throttle:8,1');
+    Route::get('/two-factor', [TwoFactorController::class, 'challenge'])->name('challenge');
+    Route::post('/two-factor', [TwoFactorController::class, 'verify'])->middleware('throttle:two-factor');
     Route::post('/register', [AccountController::class, 'register'])->middleware('throttle:5,10');
 });
 
@@ -21,6 +25,13 @@ Route::middleware('auth')->group(function (): void {
     Route::post('/logout', [AccountController::class, 'logout'])->name('logout');
     Route::view('/settings', 'settings')->name('settings');
     Route::put('/settings', [AccountController::class, 'update'])->middleware('throttle:12,1');
+    Route::get('/settings/security', [TwoFactorController::class, 'index'])->name('security');
+    Route::post('/settings/security/setup', [TwoFactorController::class, 'start'])->name('security.start')->middleware('throttle:5,1,setup');
+    Route::delete('/settings/security/setup', [TwoFactorController::class, 'cancel'])->name('security.cancel');
+    Route::post('/settings/security', [TwoFactorController::class, 'update'])->middleware('throttle:5,1,security');
+    Route::get('/settings/tokens', [ApiTokenController::class, 'index'])->name('tokens.index');
+    Route::post('/settings/tokens', [ApiTokenController::class, 'store'])->name('tokens.store')->middleware('throttle:5,1,tokens');
+    Route::delete('/settings/tokens/{token}', [ApiTokenController::class, 'destroy'])->name('tokens.destroy');
     Route::get('/bikes/create', [BikeController::class, 'create'])->name('bikes.create');
     Route::get('/bikes/{bike}/edit', [BikeController::class, 'edit'])->name('bikes.edit');
     Route::post('/bikes', [BikeController::class, 'save'])->name('bikes.store')->middleware('throttle:12,1');

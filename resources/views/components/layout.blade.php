@@ -23,6 +23,8 @@
                     <div>
                         <a href="{{ route('profile', auth()->user()->username) }}">My bikes</a>
                         <a href="{{ route('settings') }}">Edit profile</a>
+                        <a href="{{ route('security') }}">Security</a>
+                        <a href="{{ route('tokens.index') }}">API tokens</a>
                         <a href="{{ route('developers') }}#connections">Connected apps</a>
                         <form method="post" action="{{ route('logout') }}">@csrf<button>Log out</button></form>
                     </div>

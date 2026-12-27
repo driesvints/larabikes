@@ -26,7 +26,7 @@ Route::delete('/developers/connections/{client}', RevokeAccessController::class)
     ->middleware(['web', 'auth:web'])->whereUuid('client')->name('developers.revoke');
 
 Mcp::web('/mcp', LarabikesServer::class)
-    ->middleware(['auth:api', CheckAccessToken::using('read', 'mcp:use')]);
+    ->middleware(['auth:api', CheckAccessToken::using('read', 'mcp:use'), 'throttle:mcp']);
 
 // Keep the transport's 405 response for clients probing for an SSE stream.
 Route::get('/mcp', function (Request $request): Response|View {

@@ -2,8 +2,7 @@
 
 namespace App\Http\Requests;
 
-use App\Actions\Photos;
-use App\Models\Bike;
+use App\Actions\SaveBike;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -28,12 +27,7 @@ class BikeRequest extends FormRequest
      */
     public function rules(): array
     {
-        return [
-            'title' => ['required', 'string', 'max:100'],
-            'category' => ['required', 'string', Rule::in(array_keys(Bike::CATEGORIES))],
-            'description' => ['required', 'string', 'max:5000'],
-            'photos' => [$this->route('bike') ? 'sometimes' : 'required', 'array', 'list', 'min:1', 'max:6'],
-            'photos.*' => ['bail', ...Photos::RULES],
+        return SaveBike::rules($this->route('bike')) + [
             'photo_order' => ['sometimes', 'array', 'list', 'min:1', 'max:6'],
             'photo_order.*' => ['required', 'string', Rule::in(['new', ...($this->route('bike')?->photos ?? [])])],
         ];

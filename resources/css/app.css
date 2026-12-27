@@ -41,6 +41,8 @@ h2 { font-size:20px; letter-spacing:-.034em; }
 .later { --image:url('lucide-static/icons/chevron-right.svg'); }
 .star { --image:url('lucide-static/icons/star.svg'); }
 .waypoints { --image:url('lucide-static/icons/waypoints.svg'); }
+.shield { --image:url('lucide-static/icons/shield-check.svg'); }
+.key { --image:url('lucide-static/icons/key-round.svg'); }
 .copy { --image:url('lucide-static/icons/copy.svg'); }
 .copied .copy { --image:url('lucide-static/icons/check.svg'); }
 
@@ -166,6 +168,18 @@ small { font-weight:400; font-size:13px; color:var(--muted); }
 .endpoint { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:26px; border-radius:14px; background:white; box-shadow:0 2px 10px #783a1510; padding:6px 6px 6px 18px; width:fit-content; max-width:100%; }
 .endpoint code { font-size:14px; overflow-wrap:anywhere; user-select:all; }
 .endpoint button { border-radius:9px; min-width:126px; }
+.access h1 { margin:12px 0 16px; }
+.access p { text-align:left; margin:16px 0; color:var(--muted); }
+.access p a,.danger { color:#bb321c; }
+.access p[role=status] { color:#206c49; font-weight:600; }
+.access .stack { border-top:1px solid var(--line); padding-top:24px; margin-top:24px; }
+.access .stack .bar { flex-wrap:wrap; gap:16px; }
+.token-options { display:grid; grid-template-columns:1.2fr 1fr; gap:14px; }
+.token-row { border-top:1px solid var(--line); padding:18px 0 0; margin-top:18px; overflow-wrap:anywhere; }
+.token-row small { display:block; margin-top:4px; }
+.credential { width:100%; background:var(--paper); box-shadow:none; border:1px solid var(--line); padding:14px; flex-wrap:wrap; margin:20px 0; }
+.credential code { white-space:pre-wrap; min-width:0; line-height:1.55; }
+.credential .bearer { max-height:155px; overflow:auto; }
 .mcp-info { display:grid; grid-template-columns:1fr 1fr; gap:8%; padding:44px 5% 0; }
 .mcp-info h2 { font-size:25px; margin-bottom:24px; }
 .mcp-info li { position:relative; padding-left:42px; margin-bottom:21px; counter-increment:step; }
@@ -214,6 +228,8 @@ small { font-weight:400; font-size:13px; color:var(--muted); }
     #gallery { grid-template-columns:1fr; }
     .panel { padding:21px; margin-top:5px; }
     .panel h1 { font-size:27px; }
+    .token-options { grid-template-columns:1fr; }
+    .credential code { font-size:12px; }
     .photo-grid:not(:empty) { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
     .photo-actions .star,.drop-zone small { display:none; }
     .photo-actions [data-action=cover] { font-size:11px; }

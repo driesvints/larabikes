@@ -11,7 +11,7 @@ class MetadataController
         return [
             'resource' => url('/'.$path),
             'authorization_servers' => [url('/')],
-            'scopes_supported' => $path === 'api' ? ['read', 'write'] : ['read', 'mcp:use'],
+            'scopes_supported' => $path === 'api' ? ['read', 'write'] : ['read', 'mcp:use', 'mcp:write'],
         ];
     }
 

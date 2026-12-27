@@ -12,7 +12,7 @@ class RevokeAccessController
     public function __invoke(Request $request, string $client): RedirectResponse
     {
         $user = $request->user();
-        $tokens = $user->tokens()->where('client_id', $client);
+        $tokens = $user->tokens()->whereNull('name')->where('client_id', $client);
         abort_unless($tokens->exists(), 404);
 
         $tokens->getConnection()->transaction(function () use ($tokens, $user, $client): void {

@@ -21,7 +21,8 @@ class ListBikes extends Tool
 {
     public function handle(Request $request, ListBikesAction $listBikes): ResponseFactory
     {
-        $bikes = $listBikes->handle($request->all());
+        $request->validate(['mine' => 'sometimes|boolean']);
+        $bikes = $listBikes->handle($request->all(), $request->boolean('mine') ? $request->user() : null);
 
         return Response::structured([
             'data' => BikeResource::collection($bikes)->resolve(),
@@ -33,6 +34,7 @@ class ListBikes extends Tool
     public function schema(JsonSchema $schema): array
     {
         return [
+            'mine' => $schema->boolean()->description('Only list my own bikes. Use this to find IDs before editing.'),
             'search' => $schema->string()->max(100),
             'category' => $schema->string()->enum(array_keys(Bike::CATEGORIES)),
             'page' => $schema->integer()->min(1)->max(1000000),

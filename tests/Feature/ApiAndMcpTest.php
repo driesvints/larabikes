@@ -8,6 +8,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Laravel\Mcp\Client\OAuth\Pkce;
 use Laravel\Passport\ApiTokenCookieFactory;
@@ -42,12 +43,12 @@ class ApiAndMcpTest extends TestCase
         $this->getJson('/.well-known/oauth-protected-resource/mcp')
             ->assertOk()->assertJsonPath('resource', url('/mcp'))
             ->assertJsonPath('authorization_servers', [url('/')])
-            ->assertJsonPath('scopes_supported', ['read', 'mcp:use']);
+            ->assertJsonPath('scopes_supported', ['read', 'mcp:use', 'mcp:write']);
         $this->getJson('/.well-known/oauth-authorization-server')
             ->assertOk()->assertJsonPath('registration_endpoint', url('/oauth/register'))
             ->assertJsonPath('code_challenge_methods_supported', ['S256'])
             ->assertJsonPath('token_endpoint_auth_methods_supported', ['none'])
-            ->assertJsonPath('scopes_supported', ['read', 'write', 'mcp:use']);
+            ->assertJsonPath('scopes_supported', ['read', 'write', 'mcp:use', 'mcp:write']);
     }
 
     public function test_registration_and_authorization_reject_unsafe_callbacks_or_unregistered_permissions(): void
@@ -57,7 +58,7 @@ class ApiAndMcpTest extends TestCase
                 ->assertBadRequest()->assertJsonPath('error', 'invalid_redirect_uri');
         }
         $this->postJson('/oauth/register', ['redirect_uris' => [self::CALLBACK], 'scope' => '*'])->assertBadRequest();
-        $this->assertDatabaseCount('oauth_clients', 0);
+        $this->assertDatabaseCount('oauth_clients', 1);
 
         $client = $this->postJson('/oauth/register', ['redirect_uris' => ['http://127.0.0.1:4567/callback']])
             ->assertCreated()->assertJsonPath('scope', 'read mcp:use')->json('client_id');
@@ -206,6 +207,95 @@ class ApiAndMcpTest extends TestCase
         Passport::actingAs($owner, ['write']);
         $this->deleteJson("/api/bikes/$id")->assertNoContent();
         $this->assertDatabaseMissing('bikes', ['id' => $id]);
+    }
+
+    public function test_personal_tokens_are_api_only_expiring_and_individually_revocable(): void
+    {
+        $password = Str::random(24);
+        $user = User::factory()->create(['password' => $password]);
+        $input = ['current_password' => $password, 'name' => 'Tracker', 'days' => 7, 'access' => 'read'];
+        $this->get('/settings/tokens')->assertRedirect('/login');
+        $this->actingAs($user)->post('/settings/tokens', ['current_password' => 'wrong'] + $input)->assertInvalid('current_password');
+        $this->post('/settings/tokens', ['access' => 'mcp:write', 'days' => 999] + $input)->assertInvalid(['access', 'days']);
+        $response = $this->post('/settings/tokens', $input)->assertOk();
+        $this->assertTrue($response->headers->hasCacheControlDirective('no-store'));
+        $secret = $response->viewData('secret');
+        $token = $user->tokens()->sole();
+        $this->assertEqualsWithDelta(now()->addDays(7)->timestamp, $token->expires_at->timestamp, 3);
+        $this->get('/settings/tokens')->assertSee('Tracker')->assertDontSee($secret);
+        $this->get('/developers')->assertDontSee('Larabikes API tokens');
+        $this->delete('/developers/connections/'.$token->client_id)->assertNotFound();
+        $writer = $this->post('/settings/tokens', ['name' => 'Editor', 'access' => 'write', 'days' => 90] + $input)
+            ->assertOk()->viewData('secret');
+
+        $this->actingAs(User::factory()->create())->get('/settings/tokens')->assertDontSee('Tracker');
+        $this->delete('/settings/tokens/'.$token->id)->assertNotFound();
+        $this->withToken($secret)->getJson('/api/me')->assertOk()->assertJsonPath('data.username', $user->username);
+        $this->postJson('/api/bikes')->assertForbidden();
+        $this->tool('list_bikes')->assertForbidden();
+        $this->withoutToken()->actingAs($user, 'web')->delete('/settings/tokens/'.$token->id)->assertRedirect('/settings/tokens');
+        Auth::forgetGuards();
+        $this->withToken($secret)->getJson('/api/me')->assertUnauthorized();
+        $bike = Bike::factory()->for($user)->create();
+        $this->withToken($writer)->deleteJson('/api/bikes/'.$bike->id)->assertNoContent();
+    }
+
+    public function test_mcp_writes_need_explicit_consent_and_only_touch_owned_public_data(): void
+    {
+        Storage::fake();
+        $user = User::factory()->create();
+        $other = Bike::factory()->create();
+        Passport::actingAs($user, ['read', 'write', 'mcp:use']);
+        $this->tool('update_profile', ['name' => 'Changed'])->assertJsonPath('error.code', -32602);
+        $this->assertSame($user->name, $user->fresh()->name);
+
+        Auth::forgetGuards();
+        $pkce = Pkce::generate();
+        $url = $this->authorizationUrl($pkce, 'read mcp:use mcp:write');
+        parse_str(parse_url($url, PHP_URL_QUERY), $params);
+        $this->actingAs($user, 'web')->get($url)->assertOk()->assertSee('Edit your public profile')->assertSee('mcp:write');
+        $approval = $this->post('/oauth/authorize', ['auth_token' => session('authToken')])->assertRedirect();
+        parse_str(parse_url($approval->headers->get('Location'), PHP_URL_QUERY), $callback);
+        $secret = $this->post('/oauth/token', [
+            'grant_type' => 'authorization_code', 'client_id' => $params['client_id'],
+            'redirect_uri' => self::CALLBACK, 'code' => $callback['code'], 'code_verifier' => $pkce->verifier,
+        ])->assertOk()->json('access_token');
+        $this->withToken($secret);
+        $this->postJson('/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])
+            ->assertOk()->assertJsonCount(6, 'result.tools')->assertJsonFragment(['destructiveHint' => true]);
+        $this->tool('save_bike', ['id' => $other->id, 'title' => 'Changed'])->assertJsonPath('result.isError', true);
+        $this->tool('delete_bike', ['id' => $other->id])->assertJsonPath('result.isError', true);
+        $this->assertSame($other->title, $other->fresh()->title);
+        $photo = base64_encode(UploadedFile::fake()->image('one.png')->get());
+        $this->tool('update_profile', [
+            'id' => $other->user_id, 'name' => 'Ridge', 'avatar' => $photo, 'banner' => $photo,
+            'email' => 'private@example.org', 'password' => 'changed', 'two_factor_secret' => 'changed',
+        ])->assertJsonPath('result.structuredContent.name', 'Ridge')->assertJsonMissingPath('result.structuredContent.email');
+        $updated = $user->fresh();
+        $this->assertSame($user->email, $updated->email);
+        $this->assertNull($updated->two_factor_secret);
+        $this->assertSame($user->password, $updated->password);
+        Storage::assertExists([$updated->avatar, $updated->banner]);
+        $this->tool('update_profile', ['remove_avatar' => true])->assertJsonPath('result.structuredContent.avatar_url', null);
+        Storage::assertMissing($updated->avatar);
+        Storage::assertExists($updated->banner);
+
+        $attributes = ['title' => 'Fox', 'category' => 'gravel', 'description' => 'Steel', 'user_id' => $other->user_id];
+        $this->tool('save_bike', $attributes + ['photos' => [base64_encode('not an image')]])->assertJsonPath('result.isError', true);
+        $this->tool('save_bike', $attributes + ['photos' => [$photo, base64_encode(UploadedFile::fake()->image('two.jpg')->get())]])
+            ->assertJsonPath('result.structuredContent.user.username', $user->username);
+        $bike = $user->bikes()->sole();
+        $this->tool('list_bikes', ['mine' => true])->assertJsonCount(1, 'result.structuredContent.data')
+            ->assertJsonPath('result.structuredContent.data.0.id', $bike->id);
+        [$first, $second] = $bike->photoUrls();
+        $this->tool('save_bike', ['id' => $bike->id, 'photos' => [$other->photoUrls()[0]]])->assertJsonPath('result.isError', true);
+        $this->tool('save_bike', ['id' => $bike->id, 'photos' => [$second, $photo, $first]])->assertJsonPath('result.structuredContent.photos.0', $second);
+        $this->tool('save_bike', ['id' => $bike->id, 'photos' => [$first], 'title' => 'Wolf'])->assertJsonPath('result.structuredContent.photos', [$first]);
+        Storage::assertMissing($bike->photos[1]);
+        $this->deleteJson('/api/bikes/'.$bike->id)->assertForbidden();
+        $this->tool('delete_bike', ['id' => $bike->id])->assertJsonPath('result.isError', false);
+        $this->assertModelMissing($bike);
+        Storage::assertMissing($bike->photos[0]);
     }
 
     private function authorizationUrl(Pkce $pkce, string $scope): string

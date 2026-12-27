@@ -205,22 +205,27 @@ if (editor) {
 }
 
 const copy = document.querySelector('.endpoint button');
+const copyLabel = copy?.querySelector('span').textContent;
 copy?.addEventListener('click', async () => {
-    const url = document.querySelector('.endpoint code');
+    const value = document.querySelector('.endpoint code');
     const label = copy.querySelector('span');
     try {
-        await navigator.clipboard.writeText(url.textContent);
+        await navigator.clipboard.writeText(value.textContent);
         label.textContent = 'Copied!';
         copy.classList.add('copied');
     } catch {
-        window.getSelection().selectAllChildren(url);
-        label.textContent = 'URL selected';
+        window.getSelection().selectAllChildren(value);
+        label.textContent = 'Selected';
     }
     setTimeout(() => {
-        label.textContent = 'Copy URL';
+        label.textContent = copyLabel;
         copy.classList.remove('copied');
     }, 2000);
 });
+
+document.querySelectorAll('.token-row').forEach(form => form.addEventListener('submit', event => {
+    if (!confirm('Revoke this token? Scripts using it will lose access immediately.')) event.preventDefault();
+}));
 
 document.querySelector('.delete')?.addEventListener('submit', event => {
     if (!confirm('Permanently delete this bike and its photos?')) event.preventDefault();

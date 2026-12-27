@@ -3,11 +3,21 @@
         <h1>Developers</h1>
         <h2 id="mcp">Connect an MCP client</h2>
         <p>Add <a href="{{ route('mcp') }}"><code>{{ route('mcp') }}</code></a> as a remote Streamable HTTP server. Choose OAuth and grant
-            <code>read mcp:use</code>. The read-only tools are <code>list_bikes</code> (optional search, category and page),
+            <code>read mcp:use</code>. The default tools are <code>list_bikes</code> (search, category, page or <code>mine: true</code> for your own bikes),
             <code>get_bike</code> (id) and <code>get_profile</code> (username, or omit it for your own profile).</p>
+        <p>To edit your own collection, request <code>read mcp:use mcp:write</code> when registering and authorizing the client.
+            Reconnect existing clients with these permissions. API write access is separate.</p>
+        <ul>
+            <li><code>save_bike</code>: send title, category, description and photos to create, or an id and just the fields to change.
+                Send <code>photos</code> as the full gallery in cover-first order, mixing current URLs from <code>get_bike</code> with new base64 images. Omit the field to keep all photos.</li>
+            <li><code>delete_bike</code>: permanently remove a bike and its photos by id.</li>
+            <li><code>update_profile</code>: change name, username, description, website, avatar or banner. Use <code>remove_avatar</code> or <code>remove_banner</code> to clear an image.</li>
+        </ul>
+        <p>For new images, send raw base64 JPEG, PNG or WebP, up to 8 MB per image before encoding. We never download external URLs. If your client limits upload size, add the photos on the website.</p>
 
         <h2 id="api">Use the JSON API</h2>
-        <p>Send <code>Authorization: Bearer &lt;access_token&gt;</code> with each request.</p>
+        <p><a href="{{ route('tokens.index') }}">Create a personal API token</a> for your own scripts or use OAuth for an app.
+            Send <code>Authorization: Bearer &lt;access_token&gt;</code> with each request.</p>
         <ul>
             <li><code>read</code>: <code>GET /api/bikes?category=road&amp;search=steel&amp;page=1</code>,
                 <code>GET /api/bikes/{id}</code>, <code>GET /api/profiles/{username}</code> or <code>GET /api/me</code>.</li>

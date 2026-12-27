@@ -2,9 +2,12 @@
 
 namespace App\Mcp\Servers;
 
+use App\Mcp\Tools\DeleteBike;
 use App\Mcp\Tools\GetBike;
 use App\Mcp\Tools\GetProfile;
 use App\Mcp\Tools\ListBikes;
+use App\Mcp\Tools\SaveBike;
+use App\Mcp\Tools\UpdateProfile;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Mcp\Server\Attributes\Name;
@@ -19,5 +22,8 @@ class LarabikesServer extends Server
         ListBikes::class,
         GetBike::class,
         GetProfile::class,
+        SaveBike::class,
+        DeleteBike::class,
+        UpdateProfile::class,
     ];
 }

@@ -15,6 +15,6 @@ Open `http://localhost:8000` and register a rider. Run `npm run dev` while editi
 
 ## Integrations
 
-The [developer guide](https://larabikes.laravel.cloud/developers) covers OAuth with PKCE, JSON API endpoints, read-only MCP tools and revocation. The website uses Laravel sessions. API and MCP clients need scoped Passport tokens.
+The [developer guide](https://larabikes.laravel.cloud/developers) covers personal API tokens, OAuth with PKCE, JSON endpoints, MCP tools and revocation. MCP is read-only unless you grant `mcp:write`. Riders can turn on authenticator-based two-factor login under Security.
 
 Keep `.env` and signing keys out of Git. Production needs persistent `APP_KEY`, `PASSPORT_PRIVATE_KEY` and `PASSPORT_PUBLIC_KEY` secrets, a database and a public S3-compatible disk with `AWS_URL` set to its public origin. Uploaded images are re-encoded as WebP.

@@ -4,10 +4,22 @@ namespace App\Actions;
 
 use App\Models\Bike;
 use App\Models\User;
+use Illuminate\Validation\Rule;
 use Throwable;
 
 class SaveBike
 {
+    public static function rules(?Bike $bike): array
+    {
+        return [
+            'title' => ['required', 'string', 'max:100'],
+            'category' => ['required', 'string', Rule::in(array_keys(Bike::CATEGORIES))],
+            'description' => ['required', 'string', 'max:5000'],
+            'photos' => [$bike ? 'sometimes' : 'required', 'array', 'list', 'min:1', 'max:6'],
+            'photos.*' => ['bail', ...Photos::RULES],
+        ];
+    }
+
     public function handle(User $user, array $data, ?Bike $bike = null): Bike
     {
         $bike ??= $user->bikes()->make();

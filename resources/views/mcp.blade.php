@@ -39,7 +39,7 @@
                     <li>Paste the server URL above and select <strong>Streamable HTTP</strong> if asked.</li>
                     <li>Sign in to Larabikes with OAuth and approve <code>read</code> and <code>mcp:use</code>.</li>
                 </ol>
-                <p>Access is read-only. You can <a href="{{ route('developers') }}#connections">revoke access</a> at any time.</p>
+                <p>Read-only by default. Add <code>mcp:write</code> to manage your profile, bikes and photos. <a href="{{ route('developers') }}#mcp">See all tools</a> or <a href="{{ route('developers') }}#connections">revoke access</a>.</p>
             </section>
             <section>
                 <h2>Try asking</h2>
@@ -47,6 +47,7 @@
                     <div><dt>list_bikes</dt><dd>“Show me the newest gravel bikes.”</dd></div>
                     <div><dt>get_bike</dt><dd>“Tell me about the first bike and show me its photos.”</dd></div>
                     <div><dt>get_profile</dt><dd>“Who rides it? Show me their profile.”</dd></div>
+                    <div><dt>save_bike · mcp:write</dt><dd>“Make the second photo the cover of my road bike.”</dd></div>
                 </dl>
             </section>
         </div>
