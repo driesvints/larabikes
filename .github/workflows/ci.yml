@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
+        with:
+          php-version: '8.4'
+          extensions: gd, mbstring, pdo_sqlite
+          tools: composer:v2
+          coverage: none
+
+      - run: cp .env.example .env
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: php artisan key:generate --no-interaction
+      - run: composer test
+
+  deploy:
+    needs: tests
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'driesvints/larabikes'
+    runs-on: ubuntu-latest
+    concurrency: production
+    steps:
+      - name: Trigger Laravel Cloud for the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_HOOK: ${{ secrets.LARAVEL_CLOUD_DEPLOY_HOOK }}
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$head" != "$GITHUB_SHA" ]]; then
+            echo 'Skipping deployment because main has moved on.'
+            exit 0
+          fi
+
+          : "${DEPLOY_HOOK:?Set the LARAVEL_CLOUD_DEPLOY_HOOK repository secret}"
+          curl --fail --silent --show-error --output /dev/null --max-time 30 \
+            --request POST "${DEPLOY_HOOK}?commit_hash=${GITHUB_SHA}"
