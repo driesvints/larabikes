@@ -177,6 +177,31 @@ class ApiAndMcpTest extends TestCase
         $this->getJson('/api/bikes')->assertForbidden();
     }
 
+    public function test_api_and_mcp_return_429_for_excessive_reads_and_writes_per_rider(): void
+    {
+        $this->freezeTime();
+        $scopes = ['read', 'write', 'mcp:use', 'mcp:write'];
+        Passport::actingAs(User::factory()->create(), $scopes);
+
+        for ($i = 0; $i < 60; $i++) {
+            $this->getJson('/api/me')->assertOk();
+            $this->tool('get_profile')->assertOk();
+        }
+        $this->getJson('/api/bikes')->assertTooManyRequests()->assertHeader('Retry-After');
+        $this->tool('list_bikes')->assertTooManyRequests()->assertHeader('Retry-After');
+
+        for ($i = 0; $i < 12; $i++) {
+            $this->postJson('/api/bikes')->assertUnprocessable();
+            $this->tool('save_bike')->assertJsonPath('result.isError', true);
+        }
+        $this->postJson('/api/bikes')->assertTooManyRequests();
+        $this->tool('update_profile', ['name' => 'Changed'])->assertTooManyRequests();
+
+        Passport::actingAs(User::factory()->create(), $scopes);
+        $this->getJson('/api/me')->assertOk();
+        $this->tool('get_profile')->assertOk();
+    }
+
     public function test_api_and_read_only_mcp_tools_return_matching_public_bikes_and_profiles(): void
     {
         $rider = User::factory()->create();

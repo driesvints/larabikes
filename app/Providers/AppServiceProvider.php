@@ -45,8 +45,9 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('two-factor', fn (Request $request): Limit => Limit::perMinute(5)
             ->by($request->session()->get('challenge.id') ?? $request->ip()));
-        RateLimiter::for('mcp', fn (Request $request): Limit => in_array($request->input('params.name'), ['save_bike', 'delete_bike', 'update_profile'], true)
-            ? Limit::perMinute(12)->by($request->user()->id) : Limit::none());
+        RateLimiter::for('mcp', fn (Request $request): Limit => in_array($request->json('params.name'), ['save_bike', 'delete_bike', 'update_profile'], true)
+            ? Limit::perMinute(12)->by('write:'.$request->user()->id)
+            : Limit::perMinute(60)->by('read:'.$request->user()->id));
 
         View::composer('developers', function (BladeView $view): void {
             $connections = request()->user()?->tokens()
