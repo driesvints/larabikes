@@ -1,3 +1,9 @@
+# Public repository
+
+- Larabikes is open source. Never commit secrets, credentials, private user data, or other sensitive information, including in examples, fixtures, logs, and screenshots.
+- Read secrets from environment variables. Keep real values in an untracked `.env` or a secret manager. Use empty placeholders in `.env.example`.
+- Review the staged diff and filenames for sensitive information before every commit.
+
 <laravel-boost-guidelines>
 === foundation rules ===
 
