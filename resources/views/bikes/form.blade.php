@@ -6,7 +6,7 @@
         <form class="bike-form" method="post" enctype="multipart/form-data" action="{{ $bike->exists ? route('bikes.update', $bike) : route('bikes.store') }}">
             @csrf
             @if ($bike->exists) @method('PUT') @endif
-            <section class="photo-editor" aria-label="Bike photos">
+            <section class="photo-editor" aria-label="Bike photos" data-check-url="{{ route('bikes.check-photo') }}">
                 <div class="bar">Photos <small role="status"></small></div>
                 <div class="photo-grid">
                     @if ($bike->exists)
@@ -17,7 +17,11 @@
                 </div>
                 <template>
                     <div class="photo-tile">
-                        <img alt="">
+                        <div class="photo-preview">
+                            <img alt="">
+                            <span class="checking" hidden>Checking…</span>
+                            <button type="button" data-action="retry" hidden>Retry check</button>
+                        </div>
                         <button type="button" data-action="remove" title="Remove"><i class="icon remove"></i></button>
                         <div class="photo-actions">
                             <button type="button" data-action="cover"><i class="icon star"></i><span>Set cover</span></button>
@@ -31,6 +35,9 @@
                     <i class="icon image-plus"></i><span>Add photos</span><small>or drop them here</small>
                 </label>
                 <small>Up to 6 photos · JPG, PNG or WebP · 8 MB each</small>
+                @if (config('services.model_gateway.key'))
+                    <small>AI checks each photo for a bicycle or bike part as you add it.</small>
+                @endif
                 <p role="alert"></p>
                 @if ($bike->exists)<noscript>Choosing files replaces your current photos.</noscript>@endif
             </section>

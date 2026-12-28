@@ -2,11 +2,15 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\CheckBikePhotos;
+use App\Actions\Photos;
 use App\Actions\SaveBike;
 use App\Http\Requests\BikeRequest;
 use App\Models\Bike;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
@@ -27,6 +31,14 @@ class BikeController extends Controller
         Gate::authorize('update', $bike);
 
         return view('bikes.form', ['bike' => $bike]);
+    }
+
+    public function checkPhoto(Request $request, CheckBikePhotos $check): Response
+    {
+        $data = $request->validate(['photo' => ['bail', 'required', ...Photos::RULES]]);
+        [$webp] = $check->handle($request->user(), [$data['photo']]);
+
+        return response($webp, 200, ['Content-Type' => 'image/webp', 'Cache-Control' => 'private, no-store']);
     }
 
     public function save(BikeRequest $request, SaveBike $action, ?Bike $bike = null): RedirectResponse|JsonResponse

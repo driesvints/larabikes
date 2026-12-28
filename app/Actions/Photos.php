@@ -8,6 +8,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Intervention\Image\Exceptions\DecoderException;
 use Intervention\Image\ImageManager;
+use Intervention\Image\Interfaces\ImageInterface;
 use RuntimeException;
 
 class Photos
@@ -19,16 +20,20 @@ class Photos
         return url(Storage::url($path));
     }
 
-    public static function store(UploadedFile $file, int $size = 1920): string
+    public static function prepare(UploadedFile $file, int $size = 1920): ImageInterface
     {
-        $path = 'uploads/'.Str::uuid().'.webp';
         try {
-            $image = ImageManager::gd(decodeAnimation: false, strip: true)->read($file)
-                ->scaleDown(width: $size, height: $size)->toWebp(85);
+            return ImageManager::gd(decodeAnimation: false, strip: true)->read($file)
+                ->scaleDown(width: $size, height: $size);
         } catch (DecoderException) {
             throw ValidationException::withMessages(['photos' => 'One of the images could not be read.']);
         }
-        if (! Storage::put($path, (string) $image)) {
+    }
+
+    public static function store(string $webp): string
+    {
+        $path = 'uploads/'.Str::uuid().'.webp';
+        if (! Storage::put($path, $webp)) {
             throw new RuntimeException('Could not store image.');
         }
 

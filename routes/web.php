@@ -52,6 +52,7 @@ Route::middleware('auth')->group(function (): void {
     Route::delete('/settings/tokens/{token}', [ApiTokenController::class, 'destroy'])->name('tokens.destroy');
     Route::get('/bikes/create', [BikeController::class, 'create'])->name('bikes.create');
     Route::get('/bikes/{bike}/edit', [BikeController::class, 'edit'])->name('bikes.edit');
+    Route::post('/bikes/check-photo', [BikeController::class, 'checkPhoto'])->middleware('throttle:24,1,bike-photo')->name('bikes.check-photo');
     Route::post('/bikes', [BikeController::class, 'save'])->name('bikes.store')->middleware('throttle:12,1');
     Route::put('/bikes/{bike}', [BikeController::class, 'save'])->name('bikes.update')->middleware('throttle:12,1');
     Route::delete('/bikes/{bike}', [BikeController::class, 'destroy'])->name('bikes.destroy');

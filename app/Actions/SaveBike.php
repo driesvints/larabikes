@@ -9,6 +9,8 @@ use Throwable;
 
 class SaveBike
 {
+    public function __construct(private CheckBikePhotos $checkPhotos) {}
+
     public static function rules(?Bike $bike): array
     {
         return [
@@ -26,8 +28,8 @@ class SaveBike
         $old = $bike->photos ?? [];
         $stored = [];
         try {
-            foreach ($data['photos'] ?? [] as $file) {
-                $stored[] = Photos::store($file);
+            foreach ($this->checkPhotos->handle($user, $data['photos'] ?? []) as $webp) {
+                $stored[] = Photos::store($webp);
             }
             if (isset($data['photo_order'])) {
                 $data['photos'] = [];

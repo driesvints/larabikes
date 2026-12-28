@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -225,6 +226,27 @@ class ApiAndMcpTest extends TestCase
         $this->tool('get_profile', ['username' => $rider->username])->assertJsonPath('result.structuredContent', $profile);
         $this->tool('get_bike', ['id' => 999])->assertJsonPath('result.isError', true);
         $this->tool('list_bikes', ['category' => 'unknown'])->assertJsonPath('result.isError', true);
+    }
+
+    public function test_api_and_mcp_reject_non_bike_photos_without_replacing_the_gallery(): void
+    {
+        Storage::fake();
+        config(['services.model_gateway.key' => Str::random()]);
+        $rejected = ['choices' => [['finish_reason' => 'stop', 'message' => ['content' => 'NO']]]];
+        Http::fakeSequence()
+            ->push(['choices' => [['finish_reason' => 'stop', 'message' => ['content' => 'YES']]]])
+            ->push($rejected)->push($rejected);
+        $bike = Bike::factory()->create();
+        Passport::actingAs($bike->user, ['read', 'write', 'mcp:use', 'mcp:write']);
+        $photo = UploadedFile::fake()->image('other.jpg', 300, 200);
+
+        $this->put('/api/bikes/'.$bike->id, $bike->only('title', 'category', 'description') + [
+            'photos' => [UploadedFile::fake()->image('bike.jpg'), $photo],
+        ])->assertUnprocessable()->assertJsonValidationErrors('photos.1');
+        $this->tool('save_bike', ['id' => $bike->id, 'photos' => [base64_encode($photo->get())]])
+            ->assertJsonPath('result.isError', true)->assertSee('clearly shows a bicycle');
+        $this->assertSame($bike->photos, $bike->fresh()->photos);
+        $this->assertEmpty(Storage::allFiles());
     }
 
     public function test_write_access_is_limited_to_owned_bikes_and_validated_uploads(): void

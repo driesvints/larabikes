@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -86,6 +87,50 @@ class GalleryTest extends TestCase
         $this->get('/bikes/'.$bike->id)->assertDontSee($previous);
         $bike->delete();
         $this->get($previous)->assertNotFound();
+    }
+
+    public function test_only_the_same_rider_can_reuse_an_approved_photo_without_a_second_scan(): void
+    {
+        Storage::fake();
+        config(['services.model_gateway.key' => Str::random()]);
+        Http::fakeSequence()
+            ->push(['choices' => [['finish_reason' => 'stop', 'message' => ['content' => 'YES']]]])
+            ->push(['choices' => [['finish_reason' => 'stop', 'message' => ['content' => 'NO']]]])
+            ->pushStatus(502);
+
+        $this->postJson('/bikes/check-photo')->assertUnauthorized();
+        $this->actingAs(User::factory()->create());
+        $photo = $this->post('/bikes/check-photo', ['photo' => UploadedFile::fake()->image('road.jpg', 2100, 1400)])
+            ->assertOk()->assertHeader('Content-Type', 'image/webp')->getContent();
+        $this->assertSame([1920, 1280, IMAGETYPE_WEBP], array_slice(getimagesizefromstring($photo), 0, 3));
+        $this->assertEmpty(Storage::allFiles());
+
+        $data = ['title' => 'Road bike', 'category' => 'road', 'description' => 'Steel frame'];
+        $upload = UploadedFile::fake()->createWithContent('bike.webp', $photo);
+        $this->post('/bikes', $data + ['photos' => [$upload]])->assertRedirect();
+        $this->assertSame($photo, Storage::get(Bike::sole()->photos[0]));
+        $this->post('/bikes', $data + ['photos' => [$upload, UploadedFile::fake()->image('other.jpg')]])
+            ->assertInvalid('photos.1');
+
+        $this->actingAs(User::factory()->create())->post('/bikes', $data + ['photos' => [$upload]], ['Accept' => 'application/json'])
+            ->assertServiceUnavailable();
+        $this->assertSame(Bike::sole()->photos, Storage::allFiles());
+    }
+
+    public function test_incomplete_or_unavailable_scans_return_503_instead_of_approving_a_photo(): void
+    {
+        Storage::fake();
+        config(['services.model_gateway.key' => Str::random()]);
+        Http::fakeSequence()
+            ->push(['choices' => [['finish_reason' => 'length', 'message' => ['content' => 'YES']]]])
+            ->pushFailedConnection();
+        $this->actingAs(User::factory()->create());
+        $photo = UploadedFile::fake()->image('bike.png');
+        for ($i = 0; $i < 2; $i++) {
+            $this->post('/bikes/check-photo', ['photo' => $photo], ['Accept' => 'application/json'])
+                ->assertServiceUnavailable()->assertJsonValidationErrors('photos');
+        }
+        $this->assertEmpty(Storage::allFiles());
     }
 
     public function test_riders_can_mix_new_and_saved_photos_then_change_the_cover_without_reuploading(): void

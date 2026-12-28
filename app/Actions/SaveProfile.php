@@ -32,7 +32,8 @@ class SaveProfile
             foreach (['avatar' => 384, 'banner' => 1920] as $field => $size) {
                 if (isset($data[$field])) {
                     $old[] = $user->$field;
-                    $stored[] = $data[$field] = Photos::store($data[$field], $size);
+                    $image = Photos::prepare($data[$field], $size)->toWebp(85);
+                    $stored[] = $data[$field] = Photos::store((string) $image);
                 } elseif ($data['remove_'.$field] ?? false) {
                     $old[] = $user->$field;
                     $data[$field] = null;

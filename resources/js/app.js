@@ -95,16 +95,19 @@ if (editor) {
     const grid = editor.querySelector('.photo-grid');
     const zone = editor.querySelector('.drop-zone');
     const error = editor.querySelector('[role=alert]');
+    const submit = picker.form.querySelector('.primary');
     const photos = [...grid.children].map(image => ({ src: image.src, path: image.dataset.path }));
     const limit = 6;
 
     function render() {
         grid.replaceChildren();
-        photos.forEach(({ src }, index) => {
+        photos.forEach(({ src, checking, failed }, index) => {
             const tile = editor.querySelector('template').content.firstElementChild.cloneNode(true);
             const image = tile.querySelector('img');
             image.src = src;
             image.alt = `Photo ${index + 1}`;
+            tile.querySelector('.checking').hidden = !checking;
+            tile.querySelector('[data-action=retry]').hidden = !failed;
             const cover = tile.querySelector('[data-action=cover]');
             cover.disabled = index === 0;
             if (cover.disabled) cover.querySelector('span').textContent = 'Cover';
@@ -115,9 +118,50 @@ if (editor) {
             });
             grid.append(tile);
         });
-        editor.querySelector('[role=status]').textContent = `${photos.length} of ${limit}`;
+        const pending = photos.filter(photo => photo.checking).length;
+        const failed = photos.some(photo => photo.failed);
+        const status = pending ? ` · Checking ${pending}` : failed ? ' · Retry or remove failed photos' : '';
+        editor.querySelector('[role=status]').textContent = `${photos.length} of ${limit}${status}`;
+        submit.disabled = pending > 0 || failed;
         zone.hidden = photos.length === limit;
         picker.required = photos.length === 0;
+    }
+
+    async function checkPhoto(photo) {
+        photo.checking = new AbortController();
+        photo.failed = false;
+        const data = new FormData();
+        data.append('_token', picker.form.elements._token.value);
+        data.append('photo', photo.file);
+        try {
+            const response = await fetch(editor.dataset.checkUrl, {
+                method: 'POST', body: data, headers: { Accept: 'application/json' }, signal: photo.checking.signal,
+            });
+            if (response.ok && response.headers.get('Content-Type') === 'image/webp') {
+                photo.file = new File([await response.blob()], 'bike.webp', { type: 'image/webp' });
+            } else if (response.status === 422) {
+                const message = Object.values((await response.json()).errors).flat()[0];
+                if (!photos.includes(photo)) return;
+                photos.splice(photos.indexOf(photo), 1);
+                URL.revokeObjectURL(photo.src);
+                error.textContent += ` ${photo.file.name} removed. ${message}`;
+            } else {
+                photo.failed = true;
+                if ([401, 419].includes(response.status)) {
+                    error.textContent = 'Your session expired. Sign in again and reload the page.';
+                } else if (response.status === 429) {
+                    error.textContent = 'Too many photo checks. Try again in a minute.';
+                } else {
+                    error.textContent = 'Couldn’t check your photo. Please retry.';
+                }
+            }
+        } catch {
+            if (photo.checking.signal.aborted) return;
+            photo.failed = true;
+            error.textContent = 'Couldn’t check your photo. Please retry.';
+        }
+        photo.checking = null;
+        render();
     }
 
     function add(files) {
@@ -131,7 +175,9 @@ if (editor) {
                 error.textContent = `Couldn’t add ${file.name}. Choose a JPG, PNG or WebP up to 8 MB.`;
                 continue;
             }
-            photos.push({ src: URL.createObjectURL(file), file });
+            const photo = { src: URL.createObjectURL(file), file };
+            photos.push(photo);
+            checkPhoto(photo);
         }
         picker.value = '';
         render();
@@ -153,11 +199,19 @@ if (editor) {
         if (!button) return;
         const index = [...grid.children].indexOf(button.closest('.photo-tile'));
         const action = button.dataset.action;
+        error.textContent = '';
+        if (action === 'retry') {
+            checkPhoto(photos[index]);
+            render();
+            return;
+        }
         const [photo] = photos.splice(index, 1);
         const target = { earlier: index - 1, later: index + 1, cover: 0, remove: index }[action];
         if (action !== 'remove') photos.splice(target, 0, photo);
-        else if (photo.file) URL.revokeObjectURL(photo.src);
-        error.textContent = '';
+        else if (photo.file) {
+            photo.checking?.abort();
+            URL.revokeObjectURL(photo.src);
+        }
         render();
         const tile = grid.children[target] ?? grid.lastElementChild;
         (tile?.querySelector(`[data-action=${action}]:enabled`) ?? tile?.querySelector('.photo-actions button:enabled') ?? picker).focus();
@@ -165,6 +219,7 @@ if (editor) {
 
     picker.form.addEventListener('submit', async event => {
         event.preventDefault();
+        if (submit.disabled) return;
         const form = picker.form;
         const formData = new FormData(form);
         formData.delete('photos[]');
@@ -173,7 +228,6 @@ if (editor) {
             if (photo.file) formData.append('photos[]', photo.file);
         }
 
-        const submit = form.querySelector('.primary');
         const label = submit.textContent;
         form.inert = true;
         submit.textContent = 'Saving…';
@@ -186,7 +240,7 @@ if (editor) {
                 location.assign((await response.json()).url);
                 return;
             }
-            if (response.status === 422) {
+            if ([422, 503].includes(response.status)) {
                 error.textContent = Object.values((await response.json()).errors).flat().join(' ');
             } else if ([401, 419].includes(response.status)) {
                 error.textContent = 'Your session expired. Sign in again and reload the page.';
