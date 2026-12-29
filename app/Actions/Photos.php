@@ -23,8 +23,9 @@ class Photos
     public static function prepare(UploadedFile $file, int $size = 1920): ImageInterface
     {
         try {
-            return ImageManager::gd(decodeAnimation: false, strip: true)->read($file)
-                ->scaleDown(width: $size, height: $size);
+            return ImageManager::gd(autoOrientation: false, decodeAnimation: false, strip: true)->read($file)
+                ->scaleDown(width: $size, height: $size)
+                ->orient();
         } catch (DecoderException) {
             throw ValidationException::withMessages(['photos' => 'One of the images could not be read.']);
         }

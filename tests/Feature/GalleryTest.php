@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\RunInSeparateProcess;
 use Tests\TestCase;
 
 class GalleryTest extends TestCase
@@ -87,6 +88,24 @@ class GalleryTest extends TestCase
         $this->get('/bikes/'.$bike->id)->assertDontSee($previous);
         $bike->delete();
         $this->get($previous)->assertNotFound();
+    }
+
+    #[RunInSeparateProcess]
+    public function test_photo_check_rotates_a_large_portrait_within_the_production_memory_limit(): void
+    {
+        ini_set('memory_limit', '256M');
+        $this->actingAs(User::factory()->create());
+        $jpeg = UploadedFile::fake()->image('bike.jpg', 5712, 4284)->get();
+        $exifRotateClockwise = hex2bin('ffe1002245786966000049492a0008000000010012010300010000000600000000000000');
+        $photo = UploadedFile::fake()->createWithContent('bike.jpg', substr_replace($jpeg, $exifRotateClockwise, 2, 0));
+
+        $webp = $this->post('/bikes/check-photo', ['photo' => $photo])->assertOk()->getContent();
+
+        $this->assertSame([1440, 1920, IMAGETYPE_WEBP], array_slice(getimagesizefromstring($webp), 0, 3));
+        // External GD allocates outside PHP's memory limit. Linux reports peak resident memory in KiB.
+        if (PHP_OS_FAMILY === 'Linux') {
+            $this->assertLessThan(256 * 1024, getrusage()['ru_maxrss']);
+        }
     }
 
     public function test_only_the_same_rider_can_reuse_an_approved_photo_without_a_second_scan(): void
